@@ -1,0 +1,1 @@
+import{t as e}from"./enhancements-BHTKqfwr.js";import{t}from"./theme-CxgtFqjb.js";function n(e){e.body.classList.add(`siase-plus-center`,`siase-plus-gym-reservation-page`),t(e)}e().then(e=>{e&&n(document)});

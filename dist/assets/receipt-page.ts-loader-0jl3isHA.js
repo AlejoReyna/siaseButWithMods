@@ -5,7 +5,7 @@
   (async () => {
     const { onExecute } = await import(
       /* @vite-ignore */
-      chrome.runtime.getURL("assets/gym-reservation-page.ts-BEsY0cns.js")
+      chrome.runtime.getURL("assets/receipt-page.ts-CyAMDW-z.js")
     );
     onExecute?.({ perf: { injectTime, loadTime: performance.now() - injectTime } });
   })().catch(console.error);
