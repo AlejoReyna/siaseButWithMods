@@ -1,4 +1,6 @@
 :host {
+  display: block;
+  inline-size: 100%;
   font-family: 'Plus Jakarta Sans', var(--font-sans);
   background: var(--background);
   color: var(--foreground);
@@ -10,24 +12,40 @@
 }
 
 .siase-kardex {
-  --siase-kardex-metrics-height: env(safe-area-inset-top, 0px);
+  --siase-kardex-header-height: calc(58px + env(safe-area-inset-top, 0px));
   --siase-kardex-gutter: var(--post-px);
+  --siase-kardex-text-xs: 0.75rem;
+  --siase-kardex-text-sm: 0.8125rem;
+  --siase-kardex-text-base: 0.9375rem;
+  inline-size: 100%;
+  max-inline-size: 100%;
   min-block-size: 100dvh;
   padding-block-end: env(safe-area-inset-bottom, 0px);
   background: var(--background);
   color: var(--foreground);
-  font-size: var(--text-base);
-  line-height: var(--leading-base);
+  font-size: var(--siase-kardex-text-base);
+  line-height: 1.4;
+  overflow-x: clip;
   overflow-wrap: anywhere;
+  scroll-padding-block-start: var(--siase-kardex-header-height);
 }
 
-.siase-kardex:has(.siase-kardex-metrics) {
-  --siase-kardex-metrics-height: calc(var(--leading-xs) + 7px + env(safe-area-inset-top, 0px));
+.siase-kardex button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .siase-kardex summary {
   list-style: none;
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .siase-kardex summary::-webkit-details-marker {
@@ -40,7 +58,155 @@
   outline-offset: -2px;
 }
 
-.siase-kardex-metrics,
+.siase-kardex-sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.siase-kardex-nowrap {
+  white-space: nowrap;
+}
+
+/* Sticky top header: Back + active semester switcher + secondary metrics */
+.siase-kardex-header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-block-size: calc(56px + env(safe-area-inset-top, 0px));
+  padding-block: calc(6px + env(safe-area-inset-top, 0px)) 8px;
+  padding-inline: max(4px, env(safe-area-inset-left, 0px))
+    max(var(--siase-kardex-gutter), env(safe-area-inset-right, 0px));
+  border-block-end: 1px solid var(--border);
+  background: var(--background);
+}
+
+.siase-kardex-back {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--touch-min);
+  min-block-size: var(--touch-min);
+  border-radius: var(--radius-pill);
+  color: var(--foreground);
+}
+
+.siase-kardex-back:hover,
+.siase-kardex-back:active {
+  background: var(--accent);
+}
+
+.siase-kardex-header-body {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.siase-kardex-header:not(:has(.siase-kardex-back)) .siase-kardex-header-body {
+  padding-inline-start: calc(var(--siase-kardex-gutter) - 4px);
+}
+
+.siase-kardex-semester-trigger {
+  display: flex;
+  align-items: center;
+  inline-size: 100%;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--touch-min);
+  padding: 4px 2px;
+  border-radius: 6px;
+  text-align: start;
+}
+
+.siase-kardex-semester-trigger:hover,
+.siase-kardex-semester-trigger:active {
+  background: var(--accent);
+}
+
+.siase-kardex-trigger-copy,
+.siase-kardex-header-static {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.siase-kardex-active-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.siase-kardex-active-line {
+  min-inline-size: 0;
+  font-size: var(--siase-kardex-text-base);
+  line-height: 1.3;
+  font-weight: 700;
+}
+
+.siase-kardex-active-title {
+  font-weight: 750;
+}
+
+.siase-kardex-active-counts {
+  color: var(--muted-foreground);
+  font-size: var(--siase-kardex-text-sm);
+  font-weight: 600;
+}
+
+.siase-kardex-trigger-chevron {
+  flex: 0 0 auto;
+  color: var(--muted-foreground);
+  transition: transform var(--duration-fast) var(--ease-standard);
+}
+
+.siase-kardex-trigger-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.siase-kardex-header-title {
+  margin: 0;
+  font-size: var(--siase-kardex-text-base);
+  line-height: 1.3;
+  font-weight: 750;
+}
+
+.siase-kardex-metrics {
+  display: block;
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: var(--siase-kardex-text-xs);
+  line-height: 1.33;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.siase-kardex-list {
+  min-inline-size: 0;
+}
+
+.siase-kardex-section,
+.siase-kardex-semester,
+.siase-kardex-subjects,
+.siase-kardex-subject {
+  scroll-margin-block-start: var(--siase-kardex-header-height);
+}
+
 .siase-kardex-semester-heading,
 .siase-kardex-subject-summary,
 .siase-kardex-subject-detail,
@@ -50,31 +216,18 @@
     max(var(--siase-kardex-gutter), env(safe-area-inset-right, 0px));
 }
 
-.siase-kardex-metrics {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 2;
-  margin: 0;
-  padding-block: calc(7px + env(safe-area-inset-top, 0px)) 0;
-  background: var(--background);
-  color: var(--muted-foreground);
-  font-size: var(--text-xs);
-  line-height: var(--leading-xs);
-  font-variant-numeric: tabular-nums;
-}
-
 .siase-kardex-semester-heading {
-  position: sticky;
-  inset-block-start: var(--siase-kardex-metrics-height);
-  z-index: 1;
-  display: grid;
+  display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 4px;
   min-block-size: var(--touch-min);
   margin: 0;
-  padding-block: 8px;
+  padding-block: 10px;
   border-block-end: 1px solid var(--border);
   background: var(--background);
-  font-size: inherit;
+  font-size: var(--siase-kardex-text-base);
+  line-height: 1.3;
   font-weight: 700;
 }
 
@@ -83,18 +236,25 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  inline-size: 100%;
+  min-inline-size: 0;
   margin: 0;
   font: inherit;
 }
 
+.siase-kardex-semester-title {
+  min-inline-size: 0;
+}
+
 .siase-kardex-semester-counts {
   color: var(--muted-foreground);
-  font-size: var(--text-sm);
+  font-size: var(--siase-kardex-text-sm);
   font-weight: 600;
 }
 
 .siase-kardex-subjects,
-.siase-kardex-opportunities {
+.siase-kardex-opportunities,
+.siase-kardex-sheet-list {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -106,24 +266,26 @@
 
 .siase-kardex-subject-summary {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, max-content) 10px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, max-content) 12px;
   grid-template-areas:
     'name score arrow'
     'status status arrow';
   align-items: start;
-  gap: 1px 8px;
+  gap: 2px 8px;
   min-block-size: var(--touch-min);
-  padding-block: 9px;
+  padding-block: 10px;
 }
 
 .siase-kardex-subject-summary:active,
 .siase-kardex-semester-heading:active:is(summary),
-.siase-kardex-print:active {
+.siase-kardex-print:active,
+.siase-kardex-sheet-item:active {
   background: var(--accent);
 }
 
 .siase-kardex-subject-name {
   grid-area: name;
+  min-inline-size: 0;
   font-weight: 650;
 }
 
@@ -138,9 +300,10 @@
 
 .siase-kardex-subject-status {
   grid-area: status;
+  min-inline-size: 0;
   color: var(--muted-foreground);
-  font-size: var(--text-xs);
-  line-height: var(--leading-xs);
+  font-size: var(--siase-kardex-text-xs);
+  line-height: 1.33;
 }
 
 .siase-kardex [data-status='failed'] {
@@ -163,8 +326,8 @@
   inline-size: 7px;
   block-size: 7px;
   margin-inline-end: 2px;
-  border-block-end: 1px solid currentColor;
-  border-inline-end: 1px solid currentColor;
+  border-block-end: 1.5px solid currentColor;
+  border-inline-end: 1.5px solid currentColor;
   color: var(--muted-foreground);
   transform: rotate(45deg);
 }
@@ -174,14 +337,15 @@
 }
 
 .siase-kardex-subject-detail {
-  padding-block-end: 9px;
+  padding-block-end: 10px;
 }
 
 .siase-kardex-opportunities {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 3px;
-  max-inline-size: 23rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 3.7em), 1fr));
+  gap: 4px;
+  max-inline-size: min(100%, 28em);
+  font-size: var(--siase-kardex-text-xs);
 }
 
 .siase-kardex-opportunity {
@@ -191,12 +355,12 @@
   align-content: center;
   justify-content: center;
   column-gap: 2px;
-  min-block-size: 23px;
-  padding-inline: 2px;
+  min-block-size: 24px;
+  padding: 2px;
   border-radius: 4px;
   background: var(--secondary);
-  font-size: var(--text-xs);
-  line-height: var(--leading-xs);
+  font-size: 1em;
+  line-height: 1.33;
   font-weight: 650;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -205,12 +369,16 @@
 .siase-kardex-opportunity-number,
 .siase-kardex-subject-meta {
   color: var(--muted-foreground);
-  font-size: var(--text-xs);
-  line-height: var(--leading-xs);
+  font-size: var(--siase-kardex-text-xs);
+  line-height: 1.33;
+}
+
+.siase-kardex-opportunity-number {
+  font-size: 1em;
 }
 
 .siase-kardex-subject-meta {
-  margin: 4px 0 0;
+  margin: 6px 0 0;
 }
 
 .siase-kardex-empty {
@@ -221,10 +389,97 @@
   display: block;
   inline-size: 100%;
   min-block-size: var(--touch-min);
-  border: 0;
   background: var(--background);
   color: var(--uanl-blue);
   text-align: start;
-  font: inherit;
-  cursor: pointer;
+  font-weight: 600;
+}
+
+/* Quick semester jumper bottom sheet */
+.siase-kardex-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.siase-kardex-sheet {
+  inline-size: 100%;
+  max-inline-size: 480px;
+  max-block-size: min(65dvh, 460px);
+  display: flex;
+  flex-direction: column;
+  border-start-start-radius: 16px;
+  border-start-end-radius: 16px;
+  border-block-start: 1px solid var(--border);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  padding-block-end: env(safe-area-inset-bottom, 0px);
+  overflow: hidden;
+}
+
+.siase-kardex-sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 6px;
+  padding-inline: var(--siase-kardex-gutter) 4px;
+  border-block-end: 1px solid var(--border);
+}
+
+.siase-kardex-sheet-title {
+  font-size: var(--siase-kardex-text-base);
+  font-weight: 700;
+}
+
+.siase-kardex-sheet-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--touch-min);
+  min-block-size: var(--touch-min);
+  border-radius: var(--radius-pill);
+  color: var(--muted-foreground);
+}
+
+.siase-kardex-sheet-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.siase-kardex-sheet-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  inline-size: 100%;
+  min-block-size: var(--touch-min);
+  padding-block: 10px;
+  padding-inline: var(--siase-kardex-gutter);
+  border-block-end: 1px solid var(--border);
+  text-align: start;
+  font-weight: 650;
+}
+
+.siase-kardex-sheet-item.is-active {
+  background: var(--accent);
+}
+
+.siase-kardex-sheet-item-text {
+  min-inline-size: 0;
+}
+
+.siase-kardex-sheet-check {
+  flex: 0 0 auto;
+  color: var(--uanl-blue);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .siase-kardex-trigger-chevron {
+    transition: none;
+  }
 }
