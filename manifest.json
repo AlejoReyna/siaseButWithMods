@@ -11,7 +11,7 @@
     "128": "icons/icon-128.png"
   },
   "background": { "service_worker": "src/background/service-worker.ts", "type": "module" },
-  "permissions": ["alarms", "notifications", "storage", "downloads"],
+  "permissions": ["alarms", "notifications", "storage", "downloads", "nativeMessaging"],
   "host_permissions": [
     "https://deimos.dgi.uanl.mx/*",
     "https://api.nexus.uanl.mx/*",
@@ -116,7 +116,11 @@
   ],
   "web_accessible_resources": [
     {
-      "resources": ["src/content/styles/shadow.css", "icons/*.png", "fonts/plus-jakarta-sans-latin.woff2"],
+      "resources": [
+        "src/content/styles/shadow.css",
+        "icons/*.png",
+        "fonts/plus-jakarta-sans-latin.woff2"
+      ],
       "matches": ["https://deimos.dgi.uanl.mx/*"]
     }
   ]

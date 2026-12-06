@@ -7,6 +7,12 @@ import type {
 } from '@/types/chrome-messages';
 import { handleAlarm, registerGradeCheckAlarm } from './alarms';
 import { handleGradeRefresh } from './grade-monitor';
+import { initializeMcpBridge } from './mcp-bridge';
+import {
+  isNexusSessionFresh,
+  syncNexusSnapshotFromSession,
+  type RawNexusSessionPayload
+} from './nexus-sync';
 
 const NEXUS_LOG_PREFIX = '[SIASE Plus Nexus SW]';
 const NEXUS_REQUEST_TIMEOUT_MS = 10000;
@@ -14,7 +20,10 @@ const UANL_NEWS_URL = 'https://www.uanl.mx/noticias/';
 
 function redactNexusLogValue(value: string): string {
   return value
-    .replace(/("?(?:Token|Clave|Password|Contrasena|Contraseña)"?\s*[:=]\s*")([^"]+)/gi, '$1[redacted]')
+    .replace(
+      /("?(?:Token|Clave|Password|Contrasena|Contraseña)"?\s*[:=]\s*")([^"]+)/gi,
+      '$1[redacted]'
+    )
     .replace(/((?:Token|Clave|Password|Contrasena|Contraseña)=)([^&\s]+)/gi, '$1[redacted]')
     .slice(0, 600);
 }
@@ -199,6 +208,8 @@ async function handleUanlNewsRequest(
 }
 
 export function initializeServiceWorker(): void {
+  initializeMcpBridge();
+
   chrome.runtime.onInstalled.addListener(() => {
     void registerGradeCheckAlarm();
   });
@@ -234,8 +245,40 @@ export function initializeServiceWorker(): void {
         nexusSessionStorage: message.session,
         nexusSessionCapturedAt: Date.now()
       });
+      void syncNexusSnapshotFromSession(message.session as RawNexusSessionPayload);
       console.info(`${NEXUS_LOG_PREFIX} session captured from Nexus page`);
       return false;
+    }
+
+    if (message.type === 'SYNC_NEXUS_SNAPSHOT') {
+      chrome.storage.local
+        .get(['nexusSessionStorage'])
+        .then(async (data) => {
+          const session = data.nexusSessionStorage as RawNexusSessionPayload | undefined;
+          if (!isNexusSessionFresh(session)) {
+            sendResponse({
+              ok: false,
+              status: 401,
+              error: 'Abre Nexus desde SIASE una vez para sincronizar tus cursos y actividades'
+            });
+            return;
+          }
+          const snapshot = await syncNexusSnapshotFromSession(session!);
+          sendResponse({
+            ok: Boolean(snapshot),
+            status: snapshot ? 200 : 502,
+            data: snapshot ?? undefined,
+            error: snapshot ? undefined : 'No se pudieron actualizar las actividades de Nexus'
+          });
+        })
+        .catch((error) => {
+          sendResponse({
+            ok: false,
+            status: 0,
+            error: error instanceof Error ? error.message : 'No se pudo sincronizar Nexus'
+          });
+        });
+      return true;
     }
 
     if (message.type === 'GET_CAPTURED_NEXUS_SESSION') {
@@ -252,8 +295,7 @@ export function initializeServiceWorker(): void {
           // al llamar a la API con un token caducado.
           if (session?.Sesion?.FechaInicio && typeof session.Sesion.TiempoRestante === 'number') {
             const expiry =
-              new Date(session.Sesion.FechaInicio).getTime() +
-              session.Sesion.TiempoRestante * 1000;
+              new Date(session.Sesion.FechaInicio).getTime() + session.Sesion.TiempoRestante * 1000;
             const MARGIN_MS = 2 * 60 * 1000;
             if (Date.now() > expiry - MARGIN_MS) {
               console.info(`${NEXUS_LOG_PREFIX} cached session expired in SW; discarding`);

@@ -19,6 +19,7 @@ export interface SiaseThreadsAppProps {
   planCode: string;
   ownerDocument: Document;
   themePreference: ThemePreference;
+  mcpEnabled?: boolean;
   isLoading: boolean;
   isSyncing: boolean;
   syncError: string | null;
@@ -30,6 +31,7 @@ export interface SiaseThreadsAppProps {
   onToggleSaveNotice: (noticeId: string) => void;
   onCycleTheme: () => void;
   onToggleEnhancements?: () => void;
+  onToggleMcp?: (next: boolean) => void;
   onSelectPhotoFile: (file: File) => Promise<void>;
   onRemovePhoto: () => Promise<void>;
 }
@@ -47,6 +49,7 @@ export function SiaseThreadsApp({
   planCode,
   ownerDocument,
   themePreference,
+  mcpEnabled = false,
   isLoading,
   isSyncing,
   syncError,
@@ -58,6 +61,7 @@ export function SiaseThreadsApp({
   onToggleSaveNotice,
   onCycleTheme,
   onToggleEnhancements,
+  onToggleMcp,
   onSelectPhotoFile,
   onRemovePhoto
 }: SiaseThreadsAppProps) {
@@ -166,6 +170,7 @@ export function SiaseThreadsApp({
                   onOpenSchedule={() => navigateTab('horario')}
                   onOpenNotices={() => navigateTab('avisos')}
                   onOpenProcedures={() => navigateTab('tramites')}
+                  onNotify={setToastMessage}
                 />
 
                 <Separator className="st-home-divider" />
@@ -242,6 +247,8 @@ export function SiaseThreadsApp({
                 metrics={metrics}
                 planCode={planCode}
                 ownerDocument={ownerDocument}
+                mcpEnabled={mcpEnabled}
+                onToggleMcp={onToggleMcp}
                 onToggleSaveNotice={onToggleSaveNotice}
                 onNotify={setToastMessage}
                 onOpenSchedule={() => navigateTab('horario')}
