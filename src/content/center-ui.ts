@@ -225,6 +225,14 @@ export function initializeCenterGameUi(
   frameDocument.getElementById('siase-plus-shell')?.remove();
 
   if (!isMainCenter) return;
+  try {
+    const rootDocument = frameDocument.defaultView?.top?.document;
+    if (rootDocument) {
+      rootDocument.documentElement.dataset.siaseHomeUrl = url.href;
+    }
+  } catch {
+    // Ignore cross-origin top frame access errors.
+  }
   if (frameDocument.getElementById('siase-threads-root')) return;
 
   ensureViewportMeta(frameDocument);

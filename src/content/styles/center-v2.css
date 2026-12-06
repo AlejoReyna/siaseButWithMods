@@ -2565,21 +2565,48 @@ body.siase-v2-schedule-page .siase-v2-schedule-reference td {
 }
 
 @media screen and (max-width: 768px) {
+  html:has(body.siase-v2-kardex-mobile-ready) {
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow-x: clip;
+  }
+
   body.siase-v2-center.siase-v2-kardex-mobile-ready {
     margin: 0 !important;
     padding: 0 !important;
+    background: #ffffff !important;
+    overflow-x: clip;
   }
 
+  body.siase-v2-kardex-mobile-ready > :not(#siase-kardex-root),
   body.siase-v2-kardex-mobile-ready .siase-v2-kardex-native {
     display: none !important;
   }
 
   body.siase-v2-kardex-mobile-ready > #siase-kardex-root {
     display: block;
+    width: 100%;
+    min-height: 100dvh;
+  }
+}
+
+@media screen and (max-width: 768px) and (prefers-color-scheme: dark) {
+  html:not([data-theme='light']) body.siase-v2-center.siase-v2-kardex-mobile-ready {
+    background: #101010 !important;
+  }
+}
+
+@media screen and (max-width: 768px) {
+  html[data-theme='dark'] body.siase-v2-center.siase-v2-kardex-mobile-ready {
+    background: #101010 !important;
   }
 }
 
 @media print {
+  #siase-kardex-root {
+    display: none !important;
+  }
+
   body.siase-v2-center.siase-v2-kardex-page {
     padding: 0 !important;
   }

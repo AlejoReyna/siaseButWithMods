@@ -36,6 +36,18 @@ async function captureSiaseSessionParams(): Promise<void> {
   }
 }
 
+function captureHomeFrameUrl(): void {
+  if (document.documentElement.dataset.siaseHomeUrl) return;
+  const centerFrame = document.querySelector<HTMLFrameElement>('frame[name="center"]');
+  const src = centerFrame?.getAttribute('src') ?? centerFrame?.src ?? '';
+  if (!src || !/maincenter\.htm/i.test(src)) return;
+  try {
+    document.documentElement.dataset.siaseHomeUrl = new URL(src, location.href).href;
+  } catch {
+    // Ignore malformed frame URLs.
+  }
+}
+
 export async function initializeFramesetInjector(): Promise<void> {
   document.documentElement.dataset.siasePlus = 'ready';
   if (!(await enhancementsEnabled())) {
@@ -43,12 +55,14 @@ export async function initializeFramesetInjector(): Promise<void> {
     return;
   }
   logFramesetState('frameset-injector document_start');
+  captureHomeFrameUrl();
   keepSingleViewAlive();
   void captureSiaseSessionParams();
   window.addEventListener(
     'DOMContentLoaded',
     () => {
       logFramesetState('frameset-injector DOMContentLoaded');
+      captureHomeFrameUrl();
       void captureSiaseSessionParams();
       keepSingleViewAlive();
     },
@@ -58,6 +72,7 @@ export async function initializeFramesetInjector(): Promise<void> {
     'load',
     () => {
       logFramesetState('frameset-injector load');
+      captureHomeFrameUrl();
       void captureSiaseSessionParams();
       keepSingleViewAlive();
     },

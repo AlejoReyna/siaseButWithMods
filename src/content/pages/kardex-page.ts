@@ -8,6 +8,7 @@ import type { KardexRecord, KardexSummary } from '@/types/kardex';
 import { findKardexTable, isKardexHeaderRow, parseKardexRecord } from '@/utils/parser/kardex';
 import { parseStudentInfo } from '@/utils/parser/student';
 import { getStorageValue, setStorageValue } from '@/utils/storage';
+import { delegateNativeAction } from '@/utils/threads-adapter';
 import tokensCss from '../styles/threads-tokens.css?inline';
 import mobileCss from '../styles/kardex-mobile.css?inline';
 
@@ -15,6 +16,7 @@ const OPPORTUNITY_START_INDEX = 4;
 const OPPORTUNITY_END_INDEX = 9;
 const MOBILE_HOST_ID = 'siase-kardex-root';
 const PRINT_CONTROL = '#btnImp input[type="button"][value="Imprimir"]';
+const MAIN_CENTER_PATH = '/cgi-bin/wspd_cgi.sh/maincenter.htm';
 
 function ensureTableShell(table: HTMLTableElement): HTMLElement {
   const parent = table.parentElement;
@@ -229,6 +231,21 @@ export function enhanceKardexPresentation(
   return true;
 }
 
+function ensureViewportMeta(frameDocument: Document): void {
+  const head = frameDocument.head;
+  if (!head) return;
+  let meta = head.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+  if (!meta) {
+    meta = frameDocument.createElement('meta');
+    meta.name = 'viewport';
+    head.append(meta);
+  }
+  const content = meta.getAttribute('content') ?? '';
+  if (!content.includes('viewport-fit=cover')) {
+    meta.setAttribute('content', 'width=device-width, initial-scale=1, viewport-fit=cover');
+  }
+}
+
 function registerMobileFont(frameDocument: Document): void {
   const FontFace = frameDocument.defaultView?.FontFace;
   if (!FontFace || !frameDocument.fonts || typeof chrome === 'undefined' || !chrome.runtime?.getURL)
@@ -243,18 +260,114 @@ function registerMobileFont(frameDocument: Document): void {
   );
 }
 
-async function applyMobileTheme(host: HTMLElement): Promise<void> {
+async function applyMobileTheme(frameDocument: Document, host: HTMLElement): Promise<void> {
   if (typeof chrome === 'undefined' || !chrome.storage?.local) return;
 
   const apply = (theme: unknown) => {
-    if (theme === 'light' || theme === 'dark') host.dataset.theme = theme;
-    else delete host.dataset.theme;
+    if (theme === 'light' || theme === 'dark') {
+      host.dataset.theme = theme;
+      frameDocument.documentElement.dataset.theme = theme;
+    } else {
+      delete host.dataset.theme;
+      delete frameDocument.documentElement.dataset.theme;
+    }
   };
 
   apply(await getStorageValue('threadsThemePreference').catch(() => undefined));
   chrome.storage.onChanged.addListener((changes, namespace) => {
     if (namespace === 'local' && changes.threadsThemePreference) {
       apply(changes.threadsThemePreference.newValue);
+    }
+  });
+}
+
+function isSameOriginMainCenter(urlValue: string, baseUrl: string): boolean {
+  try {
+    const candidate = new URL(urlValue, baseUrl);
+    const current = new URL(baseUrl);
+    return (
+      candidate.origin === current.origin &&
+      candidate.pathname.toLocaleLowerCase().includes('maincenter.htm')
+    );
+  } catch {
+    return false;
+  }
+}
+
+function resolveHomeUrl(frameDocument: Document): string | null {
+  const baseUrl = frameDocument.URL || 'https://deimos.dgi.uanl.mx/';
+  try {
+    const rootDocument = frameDocument.defaultView?.top?.document;
+    const saved = rootDocument?.documentElement.dataset.siaseHomeUrl;
+    if (saved && isSameOriginMainCenter(saved, baseUrl)) {
+      return saved;
+    }
+    const centerFrame = rootDocument?.querySelector<HTMLFrameElement>('frame[name="center"]');
+    const centerSrc = centerFrame?.getAttribute('src') ?? '';
+    if (centerSrc && isSameOriginMainCenter(centerSrc, baseUrl)) {
+      return new URL(centerSrc, baseUrl).href;
+    }
+  } catch {
+    // Ignore cross-origin top frame access errors.
+  }
+
+  if (frameDocument.referrer && isSameOriginMainCenter(frameDocument.referrer, baseUrl)) {
+    return frameDocument.referrer;
+  }
+
+  return null;
+}
+
+export function navigateBackToHome(frameDocument: Document): boolean {
+  const homeUrl = resolveHomeUrl(frameDocument);
+  if (homeUrl) {
+    return delegateNativeAction({ href: homeUrl, target: 'center' }, frameDocument);
+  }
+
+  const frameWindow = frameDocument.defaultView;
+  try {
+    if (frameWindow?.top && frameWindow.top !== frameWindow) {
+      frameWindow.top.location.reload();
+      return true;
+    }
+  } catch {
+    // Fallback when top frame cannot be reloaded directly.
+  }
+
+  if (frameWindow && frameWindow.history.length > 1) {
+    frameWindow.history.back();
+    return true;
+  }
+
+  try {
+    const fallbackUrl = new URL(
+      MAIN_CENTER_PATH,
+      frameDocument.URL || 'https://deimos.dgi.uanl.mx/'
+    ).href;
+    return delegateNativeAction({ href: fallbackUrl, target: 'center' }, frameDocument);
+  } catch {
+    return false;
+  }
+}
+
+function markNativeBodyNodes(frameDocument: Document, host: HTMLElement): void {
+  const nodes = Array.from(frameDocument.body.childNodes);
+  nodes.forEach((node) => {
+    if (node === host) return;
+
+    if (node.nodeType === Node.ELEMENT_NODE) {
+      const element = node as Element;
+      if (['SCRIPT', 'STYLE', 'LINK'].includes(element.tagName)) return;
+      element.classList.add('siase-v2-kardex-native');
+      return;
+    }
+
+    if (node.nodeType === Node.TEXT_NODE && node.textContent?.trim()) {
+      const wrapper = frameDocument.createElement('span');
+      wrapper.className = 'siase-v2-kardex-native siase-v2-kardex-native-text';
+      wrapper.dataset.siaseKardexNativeText = 'true';
+      node.parentNode?.insertBefore(wrapper, node);
+      wrapper.appendChild(node);
     }
   });
 }
@@ -266,24 +379,31 @@ export async function mountMobileKardex(
 ): Promise<void> {
   if (frameDocument.getElementById(MOBILE_HOST_ID)) return;
 
+  ensureViewportMeta(frameDocument);
   const shadow = createShadowRootHost({ id: MOBILE_HOST_ID, document: frameDocument });
   const host = shadow.host as HTMLElement;
+  frameDocument.body.prepend(host);
   const mount = frameDocument.createElement('div');
   const print = nativeRecord.querySelector<HTMLInputElement>(PRINT_CONTROL);
 
   adoptShadowStyles(shadow, `${tokensCss}\n${mobileCss}`);
   shadow.append(mount);
   registerMobileFont(frameDocument);
-  await applyMobileTheme(host);
+  await applyMobileTheme(frameDocument, host);
 
   const root = createRoot(mount);
   flushSync(() =>
     root.render(
-      createElement(KardexMobileView, { record, onPrint: print ? () => print.click() : undefined })
+      createElement(KardexMobileView, {
+        record,
+        onPrint: print ? () => print.click() : undefined,
+        onBack: () => navigateBackToHome(frameDocument)
+      })
     )
   );
 
   (nativeRecord.closest('form') ?? nativeRecord).classList.add('siase-v2-kardex-native');
+  markNativeBodyNodes(frameDocument, host);
   frameDocument.body.classList.add('siase-v2-kardex-mobile-ready');
 }
 
