@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { syncThemeHint } from '@/utils/cloak';
 import { getStorageValue, setStorageValue } from '@/utils/storage';
 import { scheduleDebug, scheduleDebugError } from '@/utils/debug';
 import type { HeaderNavLink } from '@/utils/parser/header-account-links';
@@ -115,6 +116,7 @@ export function CenterDashboardRoot({
 
   const applyThemeAttribute = useCallback(
     (preference: ThemePreference) => {
+      syncThemeHint(preference, ownerDocument);
       if (preference === 'auto') {
         hostElement.removeAttribute('data-theme');
         ownerDocument.documentElement.removeAttribute('data-theme');

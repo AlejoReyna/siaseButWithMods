@@ -7,6 +7,7 @@ import { adoptShadowStyles } from '@/shadow-dom/styles';
 import type { KardexRecord, KardexSummary } from '@/types/kardex';
 import { findKardexTable, isKardexHeaderRow, parseKardexRecord } from '@/utils/parser/kardex';
 import { parseStudentInfo } from '@/utils/parser/student';
+import { revealDocument, syncThemeHint } from '@/utils/cloak';
 import { getStorageValue, setStorageValue } from '@/utils/storage';
 import { delegateNativeAction } from '@/utils/threads-adapter';
 import tokensCss from '../styles/threads-tokens.css?inline';
@@ -264,6 +265,7 @@ async function applyMobileTheme(frameDocument: Document, host: HTMLElement): Pro
   if (typeof chrome === 'undefined' || !chrome.storage?.local) return;
 
   const apply = (theme: unknown) => {
+    syncThemeHint(theme, frameDocument);
     if (theme === 'light' || theme === 'dark') {
       host.dataset.theme = theme;
       frameDocument.documentElement.dataset.theme = theme;
@@ -408,16 +410,21 @@ export async function mountMobileKardex(
 }
 
 export async function enhanceKardexPage(frameDocument: Document): Promise<void> {
-  const nativeRecord = frameDocument.getElementById('kdx');
-  const table = nativeRecord && findKardexTable(nativeRecord);
-  if (!nativeRecord || !table) return;
+  try {
+    const nativeRecord = frameDocument.getElementById('kdx');
+    const table = nativeRecord && findKardexTable(nativeRecord);
+    if (!nativeRecord || !table) return;
 
-  const record = parseKardexRecord(frameDocument, table);
-  const { summary } = record;
-  frameDocument.body.classList.add('siase-plus-kardex-page', 'siase-v2-center');
-  enhanceKardexPresentation(frameDocument, summary, nativeRecord, table);
-  await mountMobileKardex(frameDocument, nativeRecord, record);
-  await setStorageValue('kardexSnapshot', summary);
-  // Fire-and-forget — igual que grades-page.ts con REFRESH_GRADES
-  void chrome.runtime.sendMessage({ type: 'REFRESH_KARDEX', summary });
+    const record = parseKardexRecord(frameDocument, table);
+    const { summary } = record;
+    frameDocument.body.classList.add('siase-plus-kardex-page', 'siase-v2-center');
+    enhanceKardexPresentation(frameDocument, summary, nativeRecord, table);
+    await mountMobileKardex(frameDocument, nativeRecord, record);
+    revealDocument(frameDocument);
+    await setStorageValue('kardexSnapshot', summary);
+    // Fire-and-forget — igual que grades-page.ts con REFRESH_GRADES
+    void chrome.runtime.sendMessage({ type: 'REFRESH_KARDEX', summary });
+  } finally {
+    revealDocument(frameDocument);
+  }
 }
