@@ -15,11 +15,11 @@ npm install
 npm run dev            # build de desarrollo (carga dist/ como extensión descomprimida)
 npm run build          # tsc --noEmit + vite build
 npm test               # vitest run
-npm run lint           # hoy falla: ESLint "latest" exige flat config y el repo usa .eslintrc.cjs
+npm run lint           # ESLint (flat config en eslint.config.js)
 npm run format:check
 ```
 
-Antes de dar una tarea por terminada corre `npm test` y `npm run build` (y `npm run lint` cuando se migre a `eslint.config.js`).
+Antes de dar una tarea por terminada corre `npm test`, `npm run lint` y `npm run build`. CI (`.github/workflows/ci.yml`) corre lo mismo en cada PR.
 
 ## Mapa del código
 
