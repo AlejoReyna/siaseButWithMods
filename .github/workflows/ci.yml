@@ -41,13 +41,6 @@ jobs:
       - name: Build
         run: npx vite build
 
-      - name: ¿dist/ está al día?
-        run: |
-          if [ -n "$(git status --porcelain -- dist)" ]; then
-            echo "::warning title=dist desactualizado::El build no coincide con el dist/ commiteado. Corre 'npm run build' y commitea dist/."
-            git status --short -- dist
-          fi
-
       - name: Empaquetar extensión
         run: cd dist && zip -qr ../oh-my-siase-${GITHUB_SHA::7}.zip .
 

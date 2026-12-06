@@ -9,19 +9,22 @@ _Un proyecto estudiantil para mejorar la experiencia de usuario de los alumnos d
 
 </div>
 
-Descarga el repositorio:
+Descarga el `.zip` de la última versión desde [Releases](https://github.com/AlejoReyna/siaseButWithMods/releases) y descomprímelo en una carpeta.
+
+¿Prefieres compilarla tú? Clona el repo y genera la carpeta `dist/`:
 
 ```bash
 git clone https://github.com/AlejoReyna/siaseButWithMods.git
+cd siaseButWithMods
+npm install
+npm run build
 ```
-
-La carpeta `dist/` ya incluye la extensión compilada, así que puedes cargarla directamente en tu navegador.
 
 ### Brave
 
 1. Abre `brave://extensions`.
 2. Activa **Modo de desarrollador**.
-3. Haz clic en **Cargar descomprimida** y selecciona la carpeta `dist/`.
+3. Haz clic en **Cargar descomprimida** y selecciona la carpeta descomprimida (o `dist/` si la compilaste).
 4. Entra a [SIASE](https://deimos.dgi.uanl.mx).
 
 <!-- Video Brave: arrastra el .mp4 al editor de GitHub y pega aquí la URL que genera (https://github.com/user-attachments/assets/...). -->

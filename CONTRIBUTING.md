@@ -92,7 +92,7 @@ Tu PR debe incluir:
 
 Además:
 
-- **No incluyas cambios en `dist/`.** El mantenedor regenera el build antes de cada versión.
+- `dist/` no está en git: se genera con `npm run build` y CI lo empaqueta en cada versión.
 - Un PR por tema. Si arreglas dos cosas sin relación, abre dos PRs.
 - Todo PR necesita la aprobación de un mantenedor antes del merge.
 
@@ -127,7 +127,7 @@ Si encuentras un problema de seguridad (por ejemplo, algo que exponga la sesión
 
 ## CI y versiones
 
-- **CI** (`.github/workflows/ci.yml`): en cada PR y push a `main`/`ui-rework` corre lint, typecheck, tests y build, y deja el `.zip` de la extensión como artifact del run (14 días). Si el build no coincide con el `dist/` commiteado, solo muestra una advertencia.
+- **CI** (`.github/workflows/ci.yml`): en cada PR y push a `main`/`ui-rework` corre lint, typecheck, tests y build, y deja el `.zip` de la extensión como artifact del run (14 días).
 - **Release** (`.github/workflows/release.yml`): para publicar una versión, sube `"version"` en `manifest.json`, haz merge y crea el tag:
 
   ```bash

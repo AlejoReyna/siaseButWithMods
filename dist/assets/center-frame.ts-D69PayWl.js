@@ -1,1 +1,0 @@
-import{t as e}from"./center-ui-B7Dtg7eL.js";import{t}from"./enhancements-BHTKqfwr.js";import{t as n}from"./single-view-layout--9NPoPZP.js";async function r(r){window.name===`center`&&await t()&&(n(),e(r))}r(document);
