@@ -142,7 +142,7 @@ export function formatSubjectTitle(value: string): string {
         })
         .join('');
 
-      startNext = /[:\-–—.?!]$/.test(token);
+      startNext = /[:\-–—?!]$/.test(token);
       return formatted;
     })
     .join(' ');
