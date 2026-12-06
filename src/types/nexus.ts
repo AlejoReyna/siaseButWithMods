@@ -15,6 +15,8 @@ export interface NexusActivityItem {
   courseName: string;
   title: string;
   kind: NexusElementKind;
+  stageName?: string;
+  instructions?: string;
   weight?: number;
   startDate?: string;
   endDate?: string;

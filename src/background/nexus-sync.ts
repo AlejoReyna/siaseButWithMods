@@ -1,5 +1,10 @@
 import type { NexusActivityItem, NexusSnapshot } from '@/types/nexus';
-import { parseNexusCourses, parseNexusPortfolio } from '@/utils/parser/nexus';
+import {
+  mergeNexusInstructions,
+  parseNexusCourses,
+  parseNexusPortfolio,
+  parseNexusStructure
+} from '@/utils/parser/nexus';
 import { setStorageValue } from '@/utils/storage';
 
 const NEXUS_API_BASE = 'https://api.nexus.uanl.mx/WebApi';
@@ -85,14 +90,26 @@ export async function fetchNexusSnapshot(
   await Promise.all(
     courses.map(async (course) => {
       try {
-        const portfolioRaw = await postNexusApi(
-          '/Portafolio/ConsultarPortafolio',
-          headers,
-          { CursoId: course.id },
-          fetchImpl
-        );
+        const [portfolioRaw, structureRaw] = await Promise.all([
+          postNexusApi(
+            '/Portafolio/ConsultarPortafolio',
+            headers,
+            { CursoId: course.id },
+            fetchImpl
+          ),
+          postNexusApi(
+            '/Estructura/ConsultarEstructura',
+            headers,
+            { CursoId: course.id },
+            fetchImpl
+          ).catch(() => null)
+        ]);
         if (portfolioRaw) {
-          activities.push(...parseNexusPortfolio(portfolioRaw, course));
+          const parsed = parseNexusPortfolio(portfolioRaw, course);
+          const merged = structureRaw
+            ? mergeNexusInstructions(parsed, parseNexusStructure(structureRaw))
+            : parsed;
+          activities.push(...merged);
         }
       } catch {
         // Si un curso falla, conservamos el resto sin romper la sincronización.

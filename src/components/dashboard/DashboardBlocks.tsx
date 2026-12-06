@@ -16,6 +16,7 @@ export interface DashboardBlocksProps {
   onOpenSchedule: () => void;
   onOpenNotices: () => void;
   onOpenProcedures: () => void;
+  onNotify?: (message: string) => void;
 }
 
 export function DashboardBlocks({
@@ -26,7 +27,8 @@ export function DashboardBlocks({
   onSync,
   onOpenSchedule,
   onOpenNotices,
-  onOpenProcedures
+  onOpenProcedures,
+  onNotify
 }: DashboardBlocksProps) {
   const importantNoticesCount = data.notices.filter((item) => item.important).length;
   const quickLinks = [
@@ -85,7 +87,7 @@ export function DashboardBlocks({
         onOpenNotices={onOpenNotices}
       />
 
-      <NexusActivitiesCard nexus={data.nexus} />
+      <NexusActivitiesCard nexus={data.nexus} ownerDocument={ownerDocument} onNotify={onNotify} />
 
       <ChartAreaInteractive metrics={metrics} onSync={onSync} isSyncing={isSyncing} />
 

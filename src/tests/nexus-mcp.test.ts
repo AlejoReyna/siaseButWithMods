@@ -3,11 +3,18 @@ import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
 import { executeMcpTool } from '@/background/mcp-bridge';
 import { fetchNexusSnapshot, isNexusSessionFresh } from '@/background/nexus-sync';
-import { NexusActivitiesCard } from '@/components/dashboard/NexusActivitiesCard';
+import {
+  buildAiThreadUrl,
+  buildNexusActivityPrompt,
+  NexusActivitiesCard
+} from '@/components/dashboard/NexusActivitiesCard';
 import {
   filterNexusActivities,
+  mergeNexusInstructions,
+  nexusHtmlToText,
   parseNexusCourses,
-  parseNexusPortfolio
+  parseNexusPortfolio,
+  parseNexusStructure
 } from '@/utils/parser/nexus';
 
 const FICTIONAL_COURSES_RESPONSE = {
@@ -82,8 +89,49 @@ const FICTIONAL_PORTFOLIO_RESPONSE = {
   ]
 };
 
+const FICTIONAL_STRUCTURE_RESPONSE = {
+  Estructura: {
+    Etapas: [
+      {
+        Nombre: 'Etapa 1: Fundamentos',
+        Estado: true,
+        Evidencias: [
+          {
+            EvidenciaId: 1,
+            Descripcion:
+              '<p>Construye una <b>API REST</b> documentada.</p><ul><li>Rutas CRUD</li><li>Pruebas unitarias</li></ul>',
+            Contenidos: [
+              {
+                Posicion: 1,
+                Titulo: 'Criterios de entrega',
+                Descripcion: '<p>Subir repositorio en PDF y enlace.</p>',
+                Estado: true
+              }
+            ],
+            Estado: true
+          }
+        ],
+        EtapaExamenes: []
+      }
+    ],
+    ProductoIntegrador: {
+      ProductoIntegradorId: 2,
+      Descripcion: 'Proyecto final integrador',
+      Contenidos: [
+        {
+          Posicion: 1,
+          Titulo: 'Requisitos del PIA',
+          Descripcion: '<p>Desplegar servicio completo con README.</p>',
+          Estado: true
+        }
+      ],
+      Estado: true
+    }
+  }
+};
+
 describe('parser y sincronización de Nexus (solo lectura)', () => {
-  it('parsea cursos activos y portafolio de evidencias, PIA y exámenes', () => {
+  it('parsea cursos activos, portafolio e instrucciones de estructura', () => {
     const courses = parseNexusCourses(FICTIONAL_COURSES_RESPONSE);
     expect(courses).toEqual([
       {
@@ -96,14 +144,20 @@ describe('parser y sincronización de Nexus (solo lectura)', () => {
       }
     ]);
 
-    const activities = parseNexusPortfolio(FICTIONAL_PORTFOLIO_RESPONSE, courses[0]);
+    const portfolio = parseNexusPortfolio(FICTIONAL_PORTFOLIO_RESPONSE, courses[0]);
+    const activities = mergeNexusInstructions(
+      portfolio,
+      parseNexusStructure(FICTIONAL_STRUCTURE_RESPONSE)
+    );
     expect(activities).toHaveLength(3);
     expect(activities[0]).toMatchObject({
       id: 1,
       kind: 'evidencia',
+      stageName: 'Etapa 1: Fundamentos',
       submitted: false,
       score: null
     });
+    expect(activities[0].instructions).toContain('Rutas CRUD');
     expect(activities[1]).toMatchObject({
       id: 2,
       kind: 'pia',
@@ -111,12 +165,14 @@ describe('parser y sincronización de Nexus (solo lectura)', () => {
       inTeam: true,
       score: 95
     });
+    expect(activities[1].instructions).toContain('Requisitos del PIA');
     expect(activities[2]).toMatchObject({
       id: 3,
       kind: 'examen',
       submitted: true,
       score: 88
     });
+    expect(nexusHtmlToText('<p>Hola &amp; adi&oacute;s</p>')).toBe('Hola & adiós');
 
     const pending = filterNexusActivities(
       activities,
@@ -126,7 +182,7 @@ describe('parser y sincronización de Nexus (solo lectura)', () => {
     expect(pending.map((a) => a.id)).toEqual([1]);
   });
 
-  it('valida frescura de sesión y consulta únicamente Cursos y Portafolio', async () => {
+  it('valida frescura de sesión y consulta Cursos, Portafolio y Estructura', async () => {
     const now = Date.parse('2026-12-06T12:00:00.000Z');
     expect(
       isNexusSessionFresh(
@@ -164,6 +220,9 @@ describe('parser y sincronización de Nexus (solo lectura)', () => {
       if (url.endsWith('/Portafolio/ConsultarPortafolio')) {
         return new Response(JSON.stringify(FICTIONAL_PORTFOLIO_RESPONSE), { status: 200 });
       }
+      if (url.endsWith('/Estructura/ConsultarEstructura')) {
+        return new Response(JSON.stringify(FICTIONAL_STRUCTURE_RESPONSE), { status: 200 });
+      }
       return new Response('{}', { status: 404 });
     });
 
@@ -174,23 +233,27 @@ describe('parser y sincronización de Nexus (solo lectura)', () => {
 
     expect(calledUrls).toEqual([
       'https://api.nexus.uanl.mx/WebApi/Curso/ConsultarCarpetaCursos',
-      'https://api.nexus.uanl.mx/WebApi/Portafolio/ConsultarPortafolio'
+      'https://api.nexus.uanl.mx/WebApi/Portafolio/ConsultarPortafolio',
+      'https://api.nexus.uanl.mx/WebApi/Estructura/ConsultarEstructura'
     ]);
     expect(snapshot?.courses).toHaveLength(1);
     expect(snapshot?.activities).toHaveLength(3);
+    expect(snapshot?.activities[0].instructions).toContain('Criterios de entrega');
   });
 });
 
 describe('herramientas MCP de Nexus en mcp-bridge', () => {
-  it('devuelve cursos, actividades (sin calificación) y calificaciones desde caché', () => {
+  it('devuelve cursos, actividades (sin calificación), instrucciones y calificaciones desde caché', () => {
     const courses = parseNexusCourses(FICTIONAL_COURSES_RESPONSE);
-    const activities = parseNexusPortfolio(FICTIONAL_PORTFOLIO_RESPONSE, courses[0]);
+    const activities = mergeNexusInstructions(
+      parseNexusPortfolio(FICTIONAL_PORTFOLIO_RESPONSE, courses[0]),
+      parseNexusStructure(FICTIONAL_STRUCTURE_RESPONSE)
+    );
     const snapshot = {
       nexusSnapshot: { courses, activities, capturedAt: '2026-12-06T18:00:00.000Z' }
     };
 
-    const resCourses = executeMcpTool('get_nexus_courses', {}, snapshot);
-    expect(resCourses.ok).toBe(true);
+    expect(executeMcpTool('get_nexus_courses', {}, snapshot).ok).toBe(true);
 
     const resActivities = executeMcpTool(
       'get_nexus_activities',
@@ -204,7 +267,20 @@ describe('herramientas MCP de Nexus en mcp-bridge', () => {
         .activities;
       expect(list).toHaveLength(1);
       expect(list[0].title).toBe('Evidencia 1: API REST');
+      expect(list[0].hasInstructions).toBe(true);
       expect('score' in list[0]).toBe(false);
+    }
+
+    const resDetail = executeMcpTool(
+      'get_nexus_activity_detail',
+      { courseId: 101, activityId: 1 },
+      snapshot
+    );
+    expect(resDetail.ok).toBe(true);
+    if (resDetail.ok) {
+      const detail = resDetail.data as { stageName: string; instructions: string };
+      expect(detail.stageName).toBe('Etapa 1: Fundamentos');
+      expect(detail.instructions).toContain('Rutas CRUD');
     }
 
     const resGrades = executeMcpTool('get_nexus_grades', { courseId: 101 }, snapshot);
@@ -224,18 +300,31 @@ describe('herramientas MCP de Nexus en mcp-bridge', () => {
 });
 
 describe('NexusActivitiesCard en el dashboard de Inicio', () => {
-  it('muestra actividades pendientes y permite cambiar a Todas', async () => {
+  it('muestra actividades, despliega instrucciones y abre hilos en la app de IA preferida', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
     const host = document.createElement('div');
     const root = createRoot(host);
     const courses = parseNexusCourses(FICTIONAL_COURSES_RESPONSE);
-    const activities = parseNexusPortfolio(FICTIONAL_PORTFOLIO_RESPONSE, courses[0]);
+    const activities = mergeNexusInstructions(
+      parseNexusPortfolio(FICTIONAL_PORTFOLIO_RESPONSE, courses[0]),
+      parseNexusStructure(FICTIONAL_STRUCTURE_RESPONSE)
+    );
+
+    expect(buildAiThreadUrl('claude', 'hola').url).toBe('https://claude.ai/new?q=hola');
+    expect(buildAiThreadUrl('chatgpt', 'hola').url).toBe('https://chatgpt.com/?q=hola');
+    expect(buildAiThreadUrl('perplexity', 'hola').url).toBe(
+      'https://www.perplexity.ai/search/new?q=hola'
+    );
+    expect(buildAiThreadUrl('gemini', 'hola').url).toBe('https://gemini.google.com/app');
+    expect(buildNexusActivityPrompt(activities[0])).toContain('Rutas CRUD');
 
     try {
       await act(() =>
         root.render(
           createElement(NexusActivitiesCard, {
             nexus: { courses, activities, capturedAt: '2026-12-06T18:00:00.000Z' },
+            ownerDocument: document,
             now: new Date('2026-12-06T12:00:00')
           })
         )
@@ -246,6 +335,30 @@ describe('NexusActivitiesCard en el dashboard de Inicio', () => {
       expect(host.textContent).toContain('Evidencia 1: API REST');
       expect(host.textContent).not.toContain('Producto Integrador de Aprendizaje');
 
+      // Cambiar app preferida a Claude y abrir detalle de la evidencia
+      const claudeChip = Array.from(
+        host.querySelectorAll<HTMLButtonElement>('.st-filter-chip')
+      ).find((btn) => btn.textContent === 'Claude');
+      expect(claudeChip).toBeTruthy();
+      await act(() => claudeChip!.click());
+
+      const toggleRow = host.querySelector<HTMLButtonElement>('.st-nexus-item-toggle')!;
+      await act(() => toggleRow.click());
+      expect(host.querySelector('[data-slot="nexus-activity-detail"]')?.textContent).toContain(
+        'Criterios de entrega'
+      );
+
+      const launchBtn = Array.from(
+        host.querySelectorAll<HTMLButtonElement>('.st-nexus-detail-actions button')
+      ).find((btn) => btn.textContent?.includes('Abrir en Claude'));
+      expect(launchBtn).toBeTruthy();
+      await act(() => launchBtn!.click());
+      expect(openSpy).toHaveBeenCalledWith(
+        expect.stringContaining('https://claude.ai/new?q='),
+        '_blank',
+        'noopener,noreferrer'
+      );
+
       const allBtn = Array.from(host.querySelectorAll<HTMLButtonElement>('.st-filter-chip')).find(
         (btn) => btn.textContent?.includes('Todas')
       );
@@ -253,6 +366,7 @@ describe('NexusActivitiesCard en el dashboard de Inicio', () => {
       await act(() => allBtn!.click());
       expect(host.textContent).toContain('Producto Integrador de Aprendizaje');
     } finally {
+      openSpy.mockRestore();
       await act(() => root.unmount());
       vi.unstubAllGlobals();
     }

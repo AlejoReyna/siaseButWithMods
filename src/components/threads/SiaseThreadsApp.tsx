@@ -170,6 +170,7 @@ export function SiaseThreadsApp({
                   onOpenSchedule={() => navigateTab('horario')}
                   onOpenNotices={() => navigateTab('avisos')}
                   onOpenProcedures={() => navigateTab('tramites')}
+                  onNotify={setToastMessage}
                 />
 
                 <Separator className="st-home-divider" />
