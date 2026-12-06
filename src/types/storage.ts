@@ -7,6 +7,8 @@ import type { StudentInfo, StudentStatus } from './student';
 import type { SiaseDebugLog } from './debug';
 import type { DashboardSectionId } from './dashboard';
 
+export type PreferredAiApp = 'chatgpt' | 'claude' | 'perplexity' | 'gemini';
+
 export interface CachedNotice {
   title: string;
   date: string;
@@ -43,6 +45,8 @@ export interface StorageSchema {
   siaseEnhancementsEnabled: boolean;
   /** Allows local MCP clients to read cached SIASE data via native messaging (default false). */
   mcpEnabled: boolean;
+  /** Preferred AI web app used to open activity study threads from Nexus cards. */
+  preferredAiApp: PreferredAiApp;
 }
 
 export type StorageKey = keyof StorageSchema;

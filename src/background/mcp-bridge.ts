@@ -325,6 +325,8 @@ export function executeMcpTool(
       kind: item.kind,
       weight: item.weight ?? null,
       dueDate: item.dueDate ?? item.endDate ?? null,
+      stageName: item.stageName ?? null,
+      hasInstructions: Boolean(item.instructions),
       submitted: item.submitted,
       late: item.late ?? false,
       inTeam: item.inTeam ?? false
@@ -334,6 +336,47 @@ export function executeMcpTool(
       data: {
         status,
         activities: items,
+        capturedAt: nexus.capturedAt
+      }
+    };
+  }
+
+  if (tool === 'get_nexus_activity_detail') {
+    const nexus = snapshot.nexusSnapshot;
+    if (!nexus) {
+      return {
+        ok: false,
+        error: 'Abre Nexus desde SIASE una vez para sincronizar tus cursos y actividades'
+      };
+    }
+    const activityId =
+      typeof args.activityId === 'number' ? Math.trunc(args.activityId) : undefined;
+    const courseId = typeof args.courseId === 'number' ? Math.trunc(args.courseId) : undefined;
+    if (activityId === undefined) {
+      return { ok: false, error: 'Indica activityId para consultar las instrucciones' };
+    }
+    const found = nexus.activities.find(
+      (item) => item.id === activityId && (courseId === undefined || item.courseId === courseId)
+    );
+    if (!found) {
+      return { ok: false, error: 'No se encontró esa actividad en el caché local de Nexus' };
+    }
+    return {
+      ok: true,
+      data: {
+        id: found.id,
+        courseId: found.courseId,
+        courseName: found.courseName,
+        title: found.title,
+        kind: found.kind,
+        stageName: found.stageName ?? null,
+        weight: found.weight ?? null,
+        startDate: found.startDate ?? null,
+        dueDate: found.dueDate ?? found.endDate ?? null,
+        submitted: found.submitted,
+        late: found.late ?? false,
+        inTeam: found.inTeam ?? false,
+        instructions: found.instructions ?? null,
         capturedAt: nexus.capturedAt
       }
     };

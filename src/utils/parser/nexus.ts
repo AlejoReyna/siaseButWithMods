@@ -29,6 +29,81 @@ interface RawNexusPortfolioItem {
   Entregas?: Array<{ Extemporanea?: unknown }> | null;
 }
 
+interface RawNexusContentBlock {
+  Posicion?: unknown;
+  Titulo?: unknown;
+  Descripcion?: unknown;
+  Contenido?: unknown;
+  Texto?: unknown;
+  Estado?: unknown;
+}
+
+interface RawNexusStructureEvidence {
+  EvidenciaId?: unknown;
+  Descripcion?: unknown;
+  Justificacion?: unknown;
+  Contenidos?: RawNexusContentBlock[] | null;
+  Temas?: Array<{ Nombre?: unknown; Descripcion?: unknown }> | null;
+  Estado?: unknown;
+}
+
+interface RawNexusStructureExam {
+  Justificacion?: unknown;
+  Estado?: unknown;
+  Examen?: { ExamenId?: unknown; Nombre?: unknown } | null;
+}
+
+interface RawNexusStructureStage {
+  Nombre?: unknown;
+  ElementoCompetencia?: unknown;
+  Estado?: unknown;
+  Evidencias?: RawNexusStructureEvidence[] | null;
+  EtapaExamenes?: RawNexusStructureExam[] | null;
+}
+
+interface RawNexusStructurePia {
+  ProductoIntegradorId?: unknown;
+  Descripcion?: unknown;
+  Contenidos?: RawNexusContentBlock[] | null;
+  Estado?: unknown;
+}
+
+export interface NexusInstructionDetail {
+  elementId: number;
+  stageName?: string;
+  instructions: string;
+}
+
+const MAX_INSTRUCTIONS_LENGTH = 6000;
+
+const HTML_ENTITIES: Record<string, string> = {
+  '&nbsp;': ' ',
+  '&amp;': '&',
+  '&lt;': '<',
+  '&gt;': '>',
+  '&quot;': '"',
+  '&#39;': "'",
+  '&apos;': "'",
+  '&aacute;': 'á',
+  '&eacute;': 'é',
+  '&iacute;': 'í',
+  '&oacute;': 'ó',
+  '&uacute;': 'ú',
+  '&ntilde;': 'ñ',
+  '&Aacute;': 'Á',
+  '&Eacute;': 'É',
+  '&Iacute;': 'Í',
+  '&Oacute;': 'Ó',
+  '&Uacute;': 'Ú',
+  '&Ntilde;': 'Ñ',
+  '&uuml;': 'ü',
+  '&iexcl;': '¡',
+  '&iquest;': '¿',
+  '&mdash;': '—',
+  '&ndash;': '–',
+  '&bull;': '•'
+};
+
 function cleanText(value: unknown): string {
   return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
 }
@@ -44,6 +119,149 @@ function mapElementKind(typeId: unknown): NexusElementKind {
   if (typeId === 2) return 'pia';
   if (typeId === 4) return 'examen';
   return 'actividad';
+}
+
+// Convierte HTML de instrucciones de Nexus a texto legible sin tocar el DOM.
+export function nexusHtmlToText(raw: unknown): string {
+  if (typeof raw !== 'string' || !raw.trim()) return '';
+  let text = raw
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<\s*br\s*\/?>/gi, '\n')
+    .replace(/<\s*li[^>]*>/gi, '\n- ')
+    .replace(/<\/\s*(?:p|div|h[1-6]|tr|ul|ol|section|blockquote)\s*>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ');
+
+  text = text.replace(/&#(\d+);/g, (_m, code) => {
+    const n = Number.parseInt(code, 10);
+    return Number.isFinite(n) && n >= 32 && n <= 0x10ffff ? String.fromCodePoint(n) : ' ';
+  });
+  text = text.replace(/&#x([0-9a-f]+);/gi, (_m, hex) => {
+    const n = Number.parseInt(hex, 16);
+    return Number.isFinite(n) && n >= 32 && n <= 0x10ffff ? String.fromCodePoint(n) : ' ';
+  });
+  text = text.replace(/&[a-zA-Z#0-9]+;/g, (entity) => HTML_ENTITIES[entity] ?? entity);
+
+  const lines = text
+    .split(/\r?\n/)
+    .map((line) => line.replace(/[ \t]+/g, ' ').trim())
+    .filter(Boolean);
+
+  return lines.join('\n').slice(0, MAX_INSTRUCTIONS_LENGTH).trim();
+}
+
+function collectContentBlocks(blocks: RawNexusContentBlock[] | null | undefined): string[] {
+  if (!Array.isArray(blocks)) return [];
+  const sorted = [...blocks]
+    .filter((b) => b && typeof b === 'object' && b.Estado !== false)
+    .sort((a, b) => Number(a.Posicion ?? 0) - Number(b.Posicion ?? 0));
+
+  const sections: string[] = [];
+  for (const block of sorted) {
+    const title = cleanText(block.Titulo);
+    const body = nexusHtmlToText(block.Descripcion ?? block.Contenido ?? block.Texto);
+    if (title && body && body.toLowerCase() !== title.toLowerCase()) {
+      sections.push(`${title}\n${body}`);
+    } else if (body) {
+      sections.push(body);
+    } else if (title) {
+      sections.push(title);
+    }
+  }
+  return sections;
+}
+
+// Extrae las instrucciones por ElementoId desde /WebApi/Estructura/ConsultarEstructura.
+export function parseNexusStructure(raw: unknown): Map<number, NexusInstructionDetail> {
+  const details = new Map<number, NexusInstructionDetail>();
+  if (!raw || typeof raw !== 'object') return details;
+  const estructura = (
+    raw as {
+      Estructura?: {
+        Etapas?: RawNexusStructureStage[] | null;
+        ProductoIntegrador?: RawNexusStructurePia | null;
+      };
+    }
+  ).Estructura;
+  if (!estructura || typeof estructura !== 'object') return details;
+
+  if (Array.isArray(estructura.Etapas)) {
+    for (const stage of estructura.Etapas) {
+      if (!stage || stage.Estado === false) continue;
+      const stageName = cleanText(stage.Nombre) || undefined;
+
+      if (Array.isArray(stage.Evidencias)) {
+        for (const ev of stage.Evidencias) {
+          if (!ev || ev.Estado === false) continue;
+          const id = Number(ev.EvidenciaId);
+          if (!Number.isFinite(id) || id <= 0) continue;
+          const parts: string[] = [];
+          const contentBlocks = collectContentBlocks(ev.Contenidos);
+          if (contentBlocks.length > 0) parts.push(...contentBlocks);
+          const desc = nexusHtmlToText(ev.Descripcion);
+          if (desc && !parts.some((p) => p.includes(desc))) parts.unshift(desc);
+          const justif = nexusHtmlToText(ev.Justificacion);
+          if (justif) parts.push(`Notas: ${justif}`);
+          if (Array.isArray(ev.Temas)) {
+            const topics = ev.Temas.map((t) => cleanText(t?.Nombre ?? t?.Descripcion)).filter(
+              Boolean
+            );
+            if (topics.length > 0) parts.push(`Temas: ${topics.join(', ')}`);
+          }
+          const instructions = parts.join('\n\n').slice(0, MAX_INSTRUCTIONS_LENGTH).trim();
+          details.set(id, { elementId: id, stageName, instructions });
+        }
+      }
+
+      if (Array.isArray(stage.EtapaExamenes)) {
+        for (const ex of stage.EtapaExamenes) {
+          if (!ex || ex.Estado === false) continue;
+          const id = Number(ex.Examen?.ExamenId);
+          if (!Number.isFinite(id) || id <= 0) continue;
+          const parts = [cleanText(ex.Examen?.Nombre), nexusHtmlToText(ex.Justificacion)].filter(
+            Boolean
+          );
+          details.set(id, {
+            elementId: id,
+            stageName,
+            instructions: parts.join('\n\n').slice(0, MAX_INSTRUCTIONS_LENGTH).trim()
+          });
+        }
+      }
+    }
+  }
+
+  const pia = estructura.ProductoIntegrador;
+  if (pia && pia.Estado !== false) {
+    const id = Number(pia.ProductoIntegradorId);
+    if (Number.isFinite(id) && id > 0) {
+      const parts = collectContentBlocks(pia.Contenidos);
+      const desc = nexusHtmlToText(pia.Descripcion);
+      if (desc && !parts.some((p) => p.includes(desc))) parts.unshift(desc);
+      details.set(id, {
+        elementId: id,
+        stageName: 'Producto Integrador de Aprendizaje',
+        instructions: parts.join('\n\n').slice(0, MAX_INSTRUCTIONS_LENGTH).trim()
+      });
+    }
+  }
+
+  return details;
+}
+
+export function mergeNexusInstructions(
+  activities: NexusActivityItem[],
+  details: Map<number, NexusInstructionDetail>
+): NexusActivityItem[] {
+  return activities.map((item) => {
+    const match = details.get(item.id);
+    if (!match) return item;
+    return {
+      ...item,
+      stageName: match.stageName ?? item.stageName,
+      instructions: match.instructions || item.instructions
+    };
+  });
 }
 
 export function parseNexusCourses(raw: unknown): NexusCourseSummary[] {
