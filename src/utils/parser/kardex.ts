@@ -1,34 +1,27 @@
-import type { KardexEntry, KardexSummary } from '@/types/kardex';
+import type {
+  KardexOpportunity,
+  KardexRecord,
+  KardexSubjectDetail,
+  KardexSummary
+} from '@/types/kardex';
+import { cellsFromRow, textContent } from './dom';
 
-const LOG = '[SIASE Plus Kardex Parser]';
-
-// Índices de columna reales, verificados por inspección de DOM en sesión autenticada
 const COL = {
-  semesterInPlan: 0,  // "1"–"9" (semestre del plan de estudios)
-  // j=1: modalidad, siempre "1", se ignora
-  subjectKey:     2,  // clave de materia, ej. "605", "843"
-  subject:        3,  // nombre de materia en mayúsculas
-  opp:            [4, 5, 6, 7, 8, 9],  // oportunidades 1ª–6ª
-  labs:           10, // número = calificación de lab; "L" = es materia de laboratorio
+  semesterInPlan: 0,
+  modality: 1,
+  subjectKey: 2,
+  subject: 3,
+  opportunities: [4, 5, 6, 7, 8, 9],
+  labs: 10
 } as const;
 
-// Los créditos por materia NO están en la tabla del kardex.
-// Solo el total acumulado aparece en un <DIV> al final del documento con este patrón:
-// "TOTAL..............: 138 de 220"
 const CREDIT_TOTAL_PATTERN = /TOTAL[.\s]+:\s*(\d+)\s*de\s*(\d+)/i;
-const SUBJECT_TOTAL_PATTERN =
-  /materias?(?:\s+aprobadas?)?[.\s:]+(\d+)\s+de\s+(\d+)/i;
-const AVERAGE_PATTERN = /promedio(?:\s+general)?[.\s:]*([6-9]\d|100)(?:[.,](\d{1,2}))?/i;
-
-function cleanText(value: string | null | undefined): string {
-  return (value ?? '').replace(/\s+/g, ' ').trim();
-}
+const SUBJECT_TOTAL_PATTERN = /materias?(?:\s+aprobadas?)?[.\s:]+(\d+)\s+de\s+(\d+)/i;
+const AVERAGE_PATTERN = /promedio(?:\s+general)?[.\s:]*(\d{1,3})(?:[.,](\d{1,2}))?(?!\d)/i;
 
 function extractPlanName(document: Document): string | undefined {
   for (const row of Array.from(document.querySelectorAll<HTMLTableRowElement>('tr'))) {
-    const cells = Array.from(row.cells)
-      .map((cell) => cleanText(cell.textContent))
-      .filter(Boolean);
+    const cells = cellsFromRow(row).filter(Boolean);
     const labelIndex = cells.findIndex((value) =>
       /^(?:plan|plan\s+de\s+estudios|modelo\s+acad[eé]mico)\s*:?\s*$/i.test(value)
     );
@@ -38,8 +31,7 @@ function extractPlanName(document: Document): string | undefined {
       .slice(labelIndex + 1)
       .find(
         (candidate) =>
-          candidate.length <= 120 &&
-          !/\b(?:matr[ií]cula|promedio|total|materia)\b/i.test(candidate)
+          candidate.length <= 120 && !/\b(?:matr[ií]cula|promedio|total|materia)\b/i.test(candidate)
       );
     if (value) return value;
   }
@@ -50,12 +42,12 @@ function extractPlanName(document: Document): string | undefined {
     )
   )
     .slice(0, 80)
-    .map((element) => cleanText(element.textContent))
+    .map(textContent)
     .filter((value) => value.length >= 4 && value.length <= 120);
 
   for (const value of headerText) {
     const labeled = value.match(/\bplan(?:\s+de\s+estudios)?\b\s*:?\s*(.+)$/i)?.[1];
-    const candidate = cleanText(labeled);
+    const candidate = labeled?.trim();
     if (
       candidate &&
       candidate.length <= 120 &&
@@ -65,8 +57,7 @@ function extractPlanName(document: Document): string | undefined {
     }
   }
 
-  for (const value of headerText) {
-    const candidate = cleanText(value);
+  for (const candidate of headerText) {
     if (
       /(?:modelo|plan)\b/i.test(candidate) &&
       !/\b(?:matr[ií]cula|promedio|total|materia)\b/i.test(candidate) &&
@@ -85,16 +76,65 @@ function parseScore(raw: string): number | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
-function isHeaderRow(cells: string[]): boolean {
-  // La fila de encabezado tiene "Sem." en j=0 y "Materia" en j=3
-  return cells[0]?.trim() === 'Sem.' || cells[3]?.trim() === 'Materia';
+export function isKardexHeaderRow(row: HTMLTableRowElement): boolean {
+  return (
+    /^(?:sem\.?|semestre)$/i.test(textContent(row.cells[COL.semesterInPlan])) &&
+    /^materia$/i.test(textContent(row.cells[COL.subject]))
+  );
 }
 
-function isSubjectRow(cells: string[]): boolean {
-  // Una fila de materia válida tiene un número en j=0 (semestre) y texto en j=3 (nombre)
-  const sem = cells[COL.semesterInPlan]?.trim();
-  const name = cells[COL.subject]?.trim();
-  return /^\d+$/.test(sem ?? '') && (name?.length ?? 0) > 0;
+export function findKardexTable(root: ParentNode): HTMLTableElement | undefined {
+  return Array.from(root.querySelectorAll('table')).find((table) =>
+    Array.from(table.rows).some(isKardexHeaderRow)
+  );
+}
+
+function parseOpportunity(raw: string, number: number): KardexOpportunity {
+  if (!raw || /^[-–—]+$/.test(raw)) return { number, kind: 'empty' };
+  const score = parseScore(raw);
+  return score === undefined
+    ? { number, kind: 'code', value: raw }
+    : { number, kind: 'score', value: score };
+}
+
+function parseKardexSubjects(table: HTMLTableElement): KardexSubjectDetail[] {
+  const subjects: KardexSubjectDetail[] = [];
+
+  Array.from(table.rows).forEach((row, index) => {
+    const cells = cellsFromRow(row);
+    const semesterInPlan = cells[COL.semesterInPlan] ?? '';
+    const subject = cells[COL.subject] ?? '';
+    if (!/^\d+$/.test(semesterInPlan) || !subject) return;
+
+    const subjectKey = cells[COL.subjectKey] ?? '';
+    const opportunities = COL.opportunities.map((column, index) =>
+      parseOpportunity(cells[column] ?? '', index + 1)
+    );
+    const passingOpportunity = opportunities.find(
+      (opportunity) => opportunity.kind === 'score' && opportunity.value >= 70
+    );
+    const score = passingOpportunity?.kind === 'score' ? passingOpportunity.value : undefined;
+    const lab = cells[COL.labs] ?? '';
+    const isLabSubject = lab === 'L';
+
+    subjects.push({
+      entry: {
+        id: `${index}-${subjectKey}-${subject.substring(0, 15)}`,
+        subjectKey,
+        subject,
+        semesterInPlan,
+        score,
+        labScore: isLabSubject ? undefined : parseScore(lab),
+        isLabSubject,
+        passed: score !== undefined,
+        rawText: cells.join(' | ')
+      },
+      modality: cells[COL.modality] || undefined,
+      opportunities
+    });
+  });
+
+  return subjects;
 }
 
 function extractCreditsFromBody(bodyText: string): { completed: number; required: number } | null {
@@ -115,190 +155,53 @@ function extractAverageFromBody(bodyText: string): number | undefined {
   return Number.isFinite(value) && value >= 0 && value <= 100 ? value : undefined;
 }
 
-export function parseKardexSummary(document: Document): KardexSummary {
-  // ── 1. Extraer créditos del body (fuera de las tablas, en DIVs al final)
+export function parseKardexRecord(
+  document: Document,
+  table = findKardexTable(document.getElementById('kdx') ?? document)
+): KardexRecord {
   const bodyText = document.body?.innerText ?? document.body?.textContent ?? '';
   const credits = extractCreditsFromBody(bodyText);
-  const subjectTotalsMatch = bodyText.match(SUBJECT_TOTAL_PATTERN);
-  const subjectTotals = subjectTotalsMatch
-    ? {
-        approved: Number(subjectTotalsMatch[1]),
-        total: Number(subjectTotalsMatch[2])
-      }
+  const subjectTotals = bodyText.match(SUBJECT_TOTAL_PATTERN);
+  const officialAverage = extractAverageFromBody(bodyText);
+  const subjects = table ? parseKardexSubjects(table) : [];
+  const entries = subjects.map(({ entry }) => entry);
+  const passed = entries.filter(({ passed }) => passed);
+  const rawAverage = passed.length
+    ? passed.reduce((sum, { score }) => sum + (score ?? 0), 0) / passed.length
     : undefined;
-  const domAverage = extractAverageFromBody(bodyText);
-  const planName = extractPlanName(document);
-
-  console.log(LOG, 'créditos extraídos del body', {
-    raw: bodyText.match(/TOTAL.{0,30}/i)?.[0],
-    resultado: credits,
-  });
-  console.log(LOG, 'promedio extraído del body', { resultado: domAverage });
-
-  // ── 2. Parsear filas de materias de la tabla principal
-  // Estrategia: buscar la tabla que contiene una fila con "Sem." en j=0 (encabezado del kardex).
-  // Si no la encuentra, usar la tabla con más filas <tr> como fallback.
-  const tables = Array.from(document.querySelectorAll('table'));
-  let mainTable: Element | null = null;
-
-  for (const tbl of tables) {
-    const headerRow = tbl.querySelector('tr');
-    if (!headerRow) continue;
-    const firstCell = (headerRow as HTMLTableRowElement).cells[0]?.textContent?.trim() ?? '';
-    if (firstCell === 'Sem.' || firstCell === 'Sem') {
-      mainTable = tbl;
-      break;
-    }
-  }
-
-  if (!mainTable && tables.length > 0) {
-    // Fallback: la tabla con más filas
-    mainTable = tables.reduce((best, tbl) =>
-      tbl.querySelectorAll('tr').length > best.querySelectorAll('tr').length ? tbl : best
-    );
-  }
-
-  console.log(LOG, `tabla principal seleccionada: ${mainTable ? mainTable.querySelectorAll('tr').length : 0} filas (de ${tables.length} tablas)`);
-
-  const rows = mainTable
-    ? Array.from(mainTable.querySelectorAll('tr'))
-    : Array.from(document.querySelectorAll('tr'));
-
-  console.log(LOG, `tabla principal: ${rows.length} filas`);
-
-  const entries: KardexEntry[] = [];
-
-  for (let index = 0; index < rows.length; index++) {
-    const row = rows[index] as HTMLTableRowElement;
-    const cells = Array.from(row.cells).map(
-      (td) => td.textContent?.replace(/\s+/g, ' ').trim() ?? ''
-    );
-
-    if (isHeaderRow(cells)) continue;
-    if (!isSubjectRow(cells)) {
-      if (cells.some((c) => c.length > 0)) {
-        console.log(LOG, `[fila ${index}] ignorada`, { cells });
-      }
-      continue;
-    }
-
-    const semesterInPlan = cells[COL.semesterInPlan]?.trim() ?? '';
-    const subjectKey = cells[COL.subjectKey]?.trim() ?? '';
-    const subject = cells[COL.subject]?.trim() ?? '';
-
-    // ── Calificación final: primera oportunidad aprobatoria (≥70) de izquierda a derecha
-    let score: number | undefined;
-    for (const oppIdx of COL.opp) {
-      const raw = cells[oppIdx] ?? '';
-      const n = parseScore(raw);
-      if (n !== undefined && n >= 70) {
-        score = n;
-        break;
-      }
-    }
-
-    // ── Laboratorio (j=10)
-    const labRaw = cells[COL.labs]?.trim() ?? '';
-    const isLabSubject = labRaw === 'L';
-    const labScoreParsed = isLabSubject ? undefined : parseScore(labRaw);
-    const labScore = labScoreParsed !== undefined ? labScoreParsed : undefined;
-
-    const entry: KardexEntry = {
-      id: `${index}-${subjectKey}-${subject.substring(0, 15)}`,
-      subjectKey,
-      subject,
-      semesterInPlan,
-      score,
-      labScore,
-      isLabSubject,
-      passed: score !== undefined,
-      rawText: cells.join(' | '),
-    };
-
-    console.log(LOG, `[fila ${index}] materia`, {
-      subjectKey,
-      subject,
-      semesterInPlan,
-      score,
-      labScore,
-      isLabSubject,
-      passed: entry.passed,
-    });
-
-    entries.push(entry);
-  }
-
-  // ── 3. Promedio simple de materias aprobadas
-  const passed = entries.filter((e) => e.passed && e.score !== undefined);
-
-  // Log de todos los scores para diagnosticar valores fuera de rango
-  console.log(LOG, 'scores de materias aprobadas', {
-    count: passed.length,
-    scores: passed.map((e) => ({ key: e.subjectKey, subject: e.subject.slice(0, 20), score: e.score })),
-  });
-
-  const rawSum = passed.reduce((sum, e) => sum + (e.score ?? 0), 0);
-  const rawAverage = passed.length > 0 ? rawSum / passed.length : undefined;
-
-  // Guard: el promedio debe estar entre 0 y 100; si no, hay un error de parsing
   const calculatedAverage =
     rawAverage !== undefined && rawAverage >= 0 && rawAverage <= 100
       ? Math.round(rawAverage * 100) / 100
       : undefined;
-  const average = domAverage ?? calculatedAverage;
 
-  if (rawAverage !== undefined && (rawAverage < 0 || rawAverage > 100)) {
-    console.error(LOG, `promedio fuera de rango (${rawAverage}) — error de parsing`, {
-      rawSum,
-      count: passed.length,
-      scores: passed.map((e) => e.score),
-    });
-  }
-
-  // ── 4. Totales
-  const totalCreditsCompleted = credits?.completed ?? 0;
-  const totalCreditsRequired = credits?.required ?? 0;
-  const approvedSubjects =
-    subjectTotals &&
-    Number.isFinite(subjectTotals.approved) &&
-    subjectTotals.approved >= 0
-      ? subjectTotals.approved
+  const approvedSubjects = subjectTotals ? Number(subjectTotals[1]) : undefined;
+  const totalSubjects = subjectTotals ? Number(subjectTotals[2]) || undefined : undefined;
+  const rawProgress = credits
+    ? (credits.completed / credits.required) * 100
+    : approvedSubjects !== undefined && totalSubjects !== undefined
+      ? (approvedSubjects / totalSubjects) * 100
       : undefined;
-  const totalSubjects =
-    subjectTotals && Number.isFinite(subjectTotals.total) && subjectTotals.total > 0
-      ? subjectTotals.total
-      : undefined;
-  const rawProgress =
-    credits && credits.required > 0
-      ? (credits.completed / credits.required) * 100
-      : approvedSubjects !== undefined && totalSubjects !== undefined
-        ? (approvedSubjects / totalSubjects) * 100
-        : undefined;
-  const progressPercent =
-    rawProgress === undefined
-      ? undefined
-      : Math.max(0, Math.min(100, Math.round(rawProgress)));
-
-  console.log(LOG, 'resultado final', {
-    entries: entries.length,
-    passed: passed.length,
-    totalCreditsCompleted,
-    totalCreditsRequired,
-    progressPercent,
-    average,
-  });
 
   return {
-    entries,
-    planName,
-    approvedCredits: credits?.completed,
-    totalCredits: credits?.required,
-    approvedSubjects,
-    totalSubjects,
-    totalCreditsCompleted,
-    totalCreditsRequired,
-    progressPercent,
-    average,
-    capturedAt: new Date().toISOString(),
+    subjects,
+    officialAverage,
+    summary: {
+      entries,
+      planName: extractPlanName(document),
+      approvedCredits: credits?.completed,
+      totalCredits: credits?.required,
+      approvedSubjects,
+      totalSubjects,
+      totalCreditsCompleted: credits?.completed ?? 0,
+      totalCreditsRequired: credits?.required ?? 0,
+      progressPercent:
+        rawProgress === undefined ? undefined : Math.max(0, Math.min(100, Math.round(rawProgress))),
+      average: officialAverage ?? calculatedAverage,
+      capturedAt: new Date().toISOString()
+    }
   };
+}
+
+export function parseKardexSummary(document: Document): KardexSummary {
+  return parseKardexRecord(document).summary;
 }
