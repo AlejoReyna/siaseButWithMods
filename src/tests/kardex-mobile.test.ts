@@ -1,13 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { enhanceKardexPage } from '@/content/pages/kardex-page';
+import { flushSync } from 'react-dom';
+import { enhanceKardexPage, navigateBackToHome } from '@/content/pages/kardex-page';
+import { formatSubjectTitle } from '@/utils/format-subject-title';
 import { parseKardexRecord } from '@/utils/parser/kardex';
 import fixture from './fixtures/kardex-mobile.html?raw';
 import expired from './fixtures/session-expired.html?raw';
 
 function mountFixture(html = fixture) {
   const parsed = new DOMParser().parseFromString(html, 'text/html');
-  document.body.replaceChildren(...parsed.body.children);
+  document.body.replaceChildren(...parsed.body.childNodes);
   document.body.className = '';
+  document.documentElement.removeAttribute('data-theme');
+  delete document.documentElement.dataset.siaseHomeUrl;
 }
 
 function mobileView() {
@@ -114,7 +118,7 @@ describe('Mobile Kardex', () => {
     expect(form.getAttribute('action')).toBe('/cgi-bin/wspd_cgi.sh/control.p');
     expect(form.querySelector('input[name="HTMLTrund"]')).not.toBeNull();
     expect(form.querySelector('.siase-v2-kardex-table')).toBe(table);
-    shadow.querySelector('button')?.click();
+    shadow.querySelector<HTMLButtonElement>('.siase-kardex-print')?.click();
     expect(clicked).toHaveBeenCalledTimes(1);
     expect(nativePrint.getAttribute('onclick')).toBe('imprimir()');
 
@@ -179,5 +183,236 @@ describe('Mobile Kardex', () => {
       log.mockRestore();
       error.mockRestore();
     }
+  });
+
+  it('tracks the active semester via IntersectionObserver, avoids visual duplication, and jumps via the sheet', async () => {
+    let observerCallback: IntersectionObserverCallback | undefined;
+    const observed: Element[] = [];
+    const disconnect = vi.fn();
+
+    class MockIntersectionObserver {
+      constructor(callback: IntersectionObserverCallback) {
+        observerCallback = callback;
+      }
+      observe(element: Element) {
+        observed.push(element);
+      }
+      unobserve() {}
+      disconnect() {
+        disconnect();
+      }
+      takeRecords() {
+        return [];
+      }
+      readonly root = null;
+      readonly rootMargin = '';
+      readonly thresholds = [];
+    }
+
+    vi.stubGlobal('IntersectionObserver', MockIntersectionObserver);
+    mountFixture();
+    await enhanceKardexPage(document);
+    const { shadow } = mobileView();
+
+    const activeLine = shadow.querySelector<HTMLElement>('.siase-kardex-active-line')!;
+    expect(activeLine.textContent).toBe('Semestre 10 · 1 reprobada · 2 pendientes');
+    expect(activeLine.dataset.activeSemester).toBe('10');
+
+    // Lead open section heading stays in DOM for semantics but is visually hidden to avoid duplication
+    const firstHeading = shadow.querySelector('section[data-semester="10"] > h2')!;
+    expect(firstHeading.classList.contains('siase-kardex-sr-only')).toBe(true);
+    expect(observed.map((el) => (el as HTMLElement).dataset.semester)).toEqual([
+      '10',
+      '9',
+      '6',
+      '2',
+      '1'
+    ]);
+
+    const sem10 = shadow.querySelector<HTMLElement>('[data-semester="10"]')!;
+    const sem6 = shadow.querySelector<HTMLDetailsElement>('[data-semester="6"]')!;
+    const rect = new DOMRect();
+    flushSync(() => {
+      observerCallback?.(
+        [
+          {
+            target: sem10,
+            isIntersecting: false,
+            boundingClientRect: rect,
+            intersectionRatio: 0,
+            intersectionRect: rect,
+            rootBounds: null,
+            time: 1
+          },
+          {
+            target: sem6,
+            isIntersecting: true,
+            boundingClientRect: rect,
+            intersectionRatio: 0.5,
+            intersectionRect: rect,
+            rootBounds: null,
+            time: 1
+          }
+        ],
+        {} as IntersectionObserver
+      );
+    });
+
+    expect(activeLine.textContent).toBe('Semestre 6 · 1 aprobada');
+    expect(activeLine.dataset.activeSemester).toBe('6');
+
+    // Open quick semester jumper sheet and jump to a collapsed semester (Semestre 2)
+    const trigger = shadow.querySelector<HTMLButtonElement>('.siase-kardex-semester-trigger')!;
+    const sem2 = shadow.querySelector<HTMLDetailsElement>('[data-semester="2"]')!;
+    const scrollIntoView = vi.fn();
+    sem2.scrollIntoView = scrollIntoView;
+    expect(sem2.open).toBe(false);
+
+    flushSync(() => trigger.click());
+    const sheet = shadow.querySelector('[role="dialog"][aria-label="Ir a semestre"]');
+    expect(sheet).not.toBeNull();
+
+    const jumpToSem2 = Array.from(
+      shadow.querySelectorAll<HTMLButtonElement>('.siase-kardex-sheet-item')
+    ).find((button) => button.textContent?.includes('Semestre 2'))!;
+    flushSync(() => jumpToSem2.click());
+
+    expect(shadow.querySelector('[role="dialog"]')).toBeNull();
+    expect(sem2.open).toBe(true);
+    expect(activeLine.textContent).toBe('Semestre 2 · 2 aprobadas');
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders an accessible back button that navigates the center frame back to Inicio', async () => {
+    mountFixture();
+    await enhanceKardexPage(document);
+    const { shadow } = mobileView();
+
+    const backButton = shadow.querySelector<HTMLButtonElement>('.siase-kardex-back');
+    expect(backButton).not.toBeNull();
+    expect(backButton?.getAttribute('aria-label')).toBe('Volver al inicio');
+
+    // Simulate frameset root with saved maincenter URL and frame[name="center"]
+    const centerFrame = document.createElement('frame');
+    centerFrame.setAttribute('name', 'center');
+    const mockRootDoc = {
+      documentElement: {
+        dataset: {
+          siaseHomeUrl: 'https://deimos.dgi.uanl.mx/cgi-bin/wspd_cgi.sh/maincenter.htm?s=ficticio'
+        }
+      },
+      querySelector: vi.fn((selector: string) =>
+        selector === 'frame[name="center"]' ? centerFrame : null
+      )
+    };
+    const mockFrameDoc = {
+      URL: 'https://deimos.dgi.uanl.mx/cgi-bin/wspd_cgi.sh/econkdx01.htm',
+      referrer: '',
+      defaultView: {
+        top: { document: mockRootDoc, location: { reload: vi.fn() } },
+        history: { length: 1, back: vi.fn() },
+        location: { assign: vi.fn() }
+      }
+    } as unknown as Document;
+
+    expect(navigateBackToHome(mockFrameDoc)).toBe(true);
+    expect(centerFrame.getAttribute('src')).toBe(
+      'https://deimos.dgi.uanl.mx/cgi-bin/wspd_cgi.sh/maincenter.htm?s=ficticio'
+    );
+
+    // Fallback inside frameset when siaseHomeUrl was not captured yet
+    const reload = vi.fn();
+    const fallbackFrameDoc = {
+      URL: 'https://deimos.dgi.uanl.mx/cgi-bin/wspd_cgi.sh/econkdx01.htm',
+      referrer: '',
+      defaultView: {
+        top: {
+          document: { documentElement: { dataset: {} }, querySelector: () => null },
+          location: { reload }
+        },
+        history: { length: 1, back: vi.fn() },
+        location: { assign: vi.fn() }
+      }
+    } as unknown as Document;
+
+    expect(navigateBackToHome(fallbackFrameDoc)).toBe(true);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('hides stray native body nodes and loose "." text only in mobile CSS without deleting them from the DOM', async () => {
+    const withStrayNodes = fixture.replace(
+      '<body>',
+      '<body>.<br id="stray-br" /><p id="stray-dot">.</p>'
+    );
+    mountFixture(withStrayNodes);
+
+    await enhanceKardexPage(document);
+    const { host } = mobileView();
+
+    // Shadow host is prepended as first child of body so nothing precedes it visually
+    expect(document.body.firstElementChild).toBe(host);
+    expect(document.body.classList.contains('siase-v2-kardex-mobile-ready')).toBe(true);
+
+    // Loose "." text node is wrapped in-place (not removed) and marked for mobile-only hiding
+    const wrappedText = document.querySelector<HTMLElement>(
+      '[data-siase-kardex-native-text="true"]'
+    );
+    expect(wrappedText).not.toBeNull();
+    expect(wrappedText?.textContent).toBe('.');
+    expect(wrappedText?.classList.contains('siase-v2-kardex-native')).toBe(true);
+
+    // Sibling native elements remain in the DOM for native print and are marked for mobile hiding
+    const strayBr = document.getElementById('stray-br');
+    const strayDot = document.getElementById('stray-dot');
+    const form = document.forms.namedItem('mi_forma');
+    expect(strayBr?.classList.contains('siase-v2-kardex-native')).toBe(true);
+    expect(strayDot?.classList.contains('siase-v2-kardex-native')).toBe(true);
+    expect(form?.classList.contains('siase-v2-kardex-native')).toBe(true);
+    expect(document.getElementById('noof')).not.toBeNull();
+  });
+
+  it('formats ALL-CAPS subject names to Spanish title case preserving accents and acronyms without mutating parsed data', async () => {
+    expect(formatSubjectTitle('SERVICIO SOCIAL')).toBe('Servicio Social');
+    expect(formatSubjectTitle('OPTATIVA ACFP')).toBe('Optativa ACFP');
+    expect(formatSubjectTitle('ING III')).toBe('ING III');
+    expect(formatSubjectTitle('PROGRAMACIÓN ORIENTADA A OBJETOS')).toBe(
+      'Programación Orientada a Objetos'
+    );
+    expect(formatSubjectTitle('ÁLGEBRA LINEAL Y GEOMETRÍA ANALÍTICA')).toBe(
+      'Álgebra Lineal y Geometría Analítica'
+    );
+    expect(formatSubjectTitle('PROTOCOLOS TCP/IP Y BASES DE DATOS SQL')).toBe(
+      'Protocolos TCP/IP y Bases de Datos SQL'
+    );
+    expect(formatSubjectTitle('TÓPICOS SELECTOS DE IA (UI/UX)')).toBe(
+      'Tópicos Selectos de IA (UI/UX)'
+    );
+    expect(formatSubjectTitle('Diseño de sistemas distribuidos')).toBe(
+      'Diseño de sistemas distribuidos'
+    );
+
+    const upperFixture = fixture
+      .replace('Seminario de proyectos', 'SERVICIO SOCIAL')
+      .replace('Análisis estadístico', 'OPTATIVA ACFP')
+      .replace('Teoría de la computación', 'ING III');
+    mountFixture(upperFixture);
+    await enhanceKardexPage(document);
+    const { shadow } = mobileView();
+
+    const names = Array.from(
+      shadow.querySelectorAll('.siase-kardex-subject-name'),
+      (node) => node.textContent
+    );
+    expect(names).toContain('Servicio Social');
+    expect(names).toContain('Optativa ACFP');
+    expect(names).toContain('ING III');
+
+    // Stored parsed snapshot keeps raw SIASE strings unmodified
+    const storedSubjects = set.mock.calls[0][0].kardexSnapshot.entries.map(
+      (entry: { subject: string }) => entry.subject
+    );
+    expect(storedSubjects).toContain('SERVICIO SOCIAL');
+    expect(storedSubjects).toContain('OPTATIVA ACFP');
+    expect(storedSubjects).toContain('ING III');
   });
 });
