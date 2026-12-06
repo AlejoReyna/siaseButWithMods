@@ -32,7 +32,17 @@
   "content_scripts": [
     {
       "js": [
-        "assets/frameset-injector.ts-loader-B7YNdwbm.js"
+        "assets/session-trace.ts-loader-0vBzcmpp.js"
+      ],
+      "matches": [
+        "https://deimos.dgi.uanl.mx/*"
+      ],
+      "all_frames": true,
+      "run_at": "document_end"
+    },
+    {
+      "js": [
+        "assets/frameset-injector.ts-loader--Hqk92Ut.js"
       ],
       "matches": [
         "https://deimos.dgi.uanl.mx/*default.htm*"
@@ -42,7 +52,7 @@
     },
     {
       "js": [
-        "assets/top-frame.ts-loader-S2dRaCuv.js"
+        "assets/top-frame.ts-loader-Dtk38ljn.js"
       ],
       "matches": [
         "https://deimos.dgi.uanl.mx/*maintop.htm*"
@@ -56,7 +66,7 @@
     },
     {
       "js": [
-        "assets/left-frame.ts-loader-BShtc7rd.js"
+        "assets/left-frame.ts-loader-PSEnQQsR.js"
       ],
       "matches": [
         "https://deimos.dgi.uanl.mx/*mainleftdin01.htm*"
@@ -69,8 +79,8 @@
     },
     {
       "js": [
-        "assets/center-frame.ts-loader-l_7fMQYC.js",
-        "assets/profile-card-patch.ts-Bu23nPPb.js"
+        "assets/center-frame.ts-loader-DqzI9-hm.js",
+        "assets/profile-card-patch.ts-De8-KPX7.js"
       ],
       "matches": [
         "https://deimos.dgi.uanl.mx/*maincenter.htm*"
@@ -84,7 +94,7 @@
     },
     {
       "js": [
-        "assets/service-page.ts-loader-hFU3bvaH.js"
+        "assets/service-page.ts-loader-D14Xeek2.js"
       ],
       "matches": [
         "https://deimos.dgi.uanl.mx/cgi-bin/wspd_cgi.sh/eselcarrera.htm*",
@@ -100,7 +110,7 @@
     },
     {
       "js": [
-        "assets/receipt-page.ts-loader-c9zH08M6.js"
+        "assets/receipt-page.ts-loader-0jl3isHA.js"
       ],
       "matches": [
         "https://deimos.dgi.uanl.mx/cgi-bin/wspd_cgi.sh/ecavpag01.htm*",
@@ -116,7 +126,7 @@
     },
     {
       "js": [
-        "assets/nexus-session-capture.ts-BVFlYBtp.js"
+        "assets/nexus-session-capture.ts-CklmyQfS.js"
       ],
       "matches": [
         "https://plataformanexus.uanl.mx/*"
@@ -126,7 +136,7 @@
     },
     {
       "js": [
-        "assets/router.ts-loader-6A1loF-Z.js"
+        "assets/router.ts-loader-BRmfbGQF.js"
       ],
       "matches": [
         "https://deimos.dgi.uanl.mx/cgi-bin/wspd_cgi.sh/econcfs01.htm*",
@@ -145,7 +155,7 @@
     },
     {
       "js": [
-        "assets/gym-reservation-page.ts-loader-CyodRf_r.js"
+        "assets/gym-reservation-page.ts-loader-H9yRBu0U.js"
       ],
       "matches": [
         "https://deimos.dgi.uanl.mx/cgi-bin/wspd_cgi.sh/CdGymins01.htm*"
@@ -165,24 +175,26 @@
       "resources": [
         "src/content/styles/shadow.css",
         "icons/*.png",
-        "assets/single-view-layout-q6BqPqPi.js",
-        "assets/debug-C4vZYygt.js",
-        "assets/enhancements-B4_3YfIK.js",
-        "assets/siase-url-Dd1LOL1s.js",
-        "assets/storage-BmjRE9vg.js",
-        "assets/frameset-injector.ts-Ce6CAWPC.js",
-        "assets/student-Y-PS7-wH.js",
-        "assets/dom-cx16r59w.js",
-        "assets/top-frame.ts-DpJbB9tu.js",
-        "assets/jsx-runtime-xq64MgJl.js",
-        "assets/calendar-days-Ct-V_F48.js",
-        "assets/left-frame.ts-3n9HxRyJ.js",
-        "assets/center-ui-UT_szDHn.js",
-        "assets/legacy-announcements-c1G8AOO1.js",
-        "assets/center-frame.ts-SPT6ZPNS.js",
-        "assets/profile-card-patch.ts-Bu23nPPb.js",
-        "assets/theme-B9wjBaMz.js",
-        "assets/gym-reservation-page.ts-BEsY0cns.js"
+        "assets/enhancements-BHTKqfwr.js",
+        "assets/siase-url-ZSAyYjS7.js",
+        "assets/storage-DjJxDBm3.js",
+        "assets/session-trace.ts-BRmftzIe.js",
+        "assets/single-view-layout--9NPoPZP.js",
+        "assets/debug-DOSOSb4B.js",
+        "assets/frameset-injector.ts-nyQo0lLi.js",
+        "assets/student-nYMtQFeH.js",
+        "assets/dom-3YFWrmpq.js",
+        "assets/top-frame.ts-B8AAImsZ.js",
+        "assets/jsx-runtime-CpzHkGBj.js",
+        "assets/calendar-days-Bn-EC8YG.js",
+        "assets/menu-BShgr-k2.js",
+        "assets/left-frame.ts-DDpjk_0w.js",
+        "assets/center-ui-B7Dtg7eL.js",
+        "assets/legacy-announcements-DiTG04km.js",
+        "assets/center-frame.ts-D69PayWl.js",
+        "assets/profile-card-patch.ts-De8-KPX7.js",
+        "assets/theme-CxgtFqjb.js",
+        "assets/gym-reservation-page.ts-CPSgRULS.js"
       ],
       "use_dynamic_url": false
     },
@@ -193,10 +205,10 @@
         "https://deimos.dgi.uanl.mx/*"
       ],
       "resources": [
-        "assets/legacy-announcements-c1G8AOO1.js",
-        "assets/enhancements-B4_3YfIK.js",
-        "assets/storage-BmjRE9vg.js",
-        "assets/service-page.ts-66PtvNxf.js"
+        "assets/legacy-announcements-DiTG04km.js",
+        "assets/enhancements-BHTKqfwr.js",
+        "assets/storage-DjJxDBm3.js",
+        "assets/service-page.ts-CtNeo77s.js"
       ],
       "use_dynamic_url": false
     },
@@ -208,9 +220,9 @@
         "https://deimos.dgi.uanl.mx/*"
       ],
       "resources": [
-        "assets/enhancements-B4_3YfIK.js",
-        "assets/storage-BmjRE9vg.js",
-        "assets/receipt-page.ts-BRWrhc8J.js"
+        "assets/enhancements-BHTKqfwr.js",
+        "assets/storage-DjJxDBm3.js",
+        "assets/receipt-page.ts-CyAMDW-z.js"
       ],
       "use_dynamic_url": false
     },
@@ -219,7 +231,7 @@
         "https://plataformanexus.uanl.mx/*"
       ],
       "resources": [
-        "assets/nexus-session-capture.ts-BVFlYBtp.js"
+        "assets/nexus-session-capture.ts-CklmyQfS.js"
       ],
       "use_dynamic_url": false
     },
@@ -234,16 +246,19 @@
         "https://deimos.dgi.uanl.mx/*"
       ],
       "resources": [
-        "assets/center-ui-UT_szDHn.js",
-        "assets/debug-C4vZYygt.js",
-        "assets/enhancements-B4_3YfIK.js",
-        "assets/dom-cx16r59w.js",
-        "assets/student-Y-PS7-wH.js",
-        "assets/siase-url-Dd1LOL1s.js",
-        "assets/storage-BmjRE9vg.js",
-        "assets/es-Bao8gbf0.js",
-        "assets/legacy-announcements-c1G8AOO1.js",
-        "assets/router.ts-B94rqPa5.js"
+        "assets/center-ui-B7Dtg7eL.js",
+        "assets/debug-DOSOSb4B.js",
+        "assets/enhancements-BHTKqfwr.js",
+        "assets/dom-3YFWrmpq.js",
+        "assets/student-nYMtQFeH.js",
+        "assets/siase-url-ZSAyYjS7.js",
+        "assets/storage-DjJxDBm3.js",
+        "assets/es-0FQGYBX8.js",
+        "assets/jsx-runtime-CpzHkGBj.js",
+        "assets/calendar-days-Bn-EC8YG.js",
+        "assets/menu-BShgr-k2.js",
+        "assets/legacy-announcements-DiTG04km.js",
+        "assets/router.ts-0e-vV7yY.js"
       ],
       "use_dynamic_url": false
     }

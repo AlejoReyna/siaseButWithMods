@@ -5,7 +5,7 @@
   (async () => {
     const { onExecute } = await import(
       /* @vite-ignore */
-      chrome.runtime.getURL("assets/receipt-page.ts-BRWrhc8J.js")
+      chrome.runtime.getURL("assets/frameset-injector.ts-nyQo0lLi.js")
     );
     onExecute?.({ perf: { injectTime, loadTime: performance.now() - injectTime } });
   })().catch(console.error);
