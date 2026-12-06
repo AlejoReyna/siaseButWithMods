@@ -106,7 +106,7 @@
   ],
   "web_accessible_resources": [
     {
-      "resources": ["src/content/styles/shadow.css", "icons/*.png"],
+      "resources": ["src/content/styles/shadow.css", "icons/*.png", "fonts/plus-jakarta-sans-latin.woff2"],
       "matches": ["https://deimos.dgi.uanl.mx/*"]
     }
   ]
