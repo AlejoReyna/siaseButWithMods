@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'react-dom';
 import { enhanceKardexPage, navigateBackToHome } from '@/content/pages/kardex-page';
+import {
+  cloakDocumentIfEnabled,
+  READY_ATTR,
+  syncEnhancementsHint,
+  syncThemeHint
+} from '@/utils/cloak';
 import { formatSubjectTitle } from '@/utils/format-subject-title';
 import { parseKardexRecord } from '@/utils/parser/kardex';
 import fixture from './fixtures/kardex-mobile.html?raw';
@@ -11,6 +17,7 @@ function mountFixture(html = fixture) {
   document.body.replaceChildren(...parsed.body.childNodes);
   document.body.className = '';
   document.documentElement.removeAttribute('data-theme');
+  document.documentElement.removeAttribute(READY_ATTR);
   delete document.documentElement.dataset.siaseHomeUrl;
 }
 
@@ -387,6 +394,9 @@ describe('Mobile Kardex', () => {
     expect(formatSubjectTitle('TÓPICOS SELECTOS DE IA (UI/UX)')).toBe(
       'Tópicos Selectos de IA (UI/UX)'
     );
+    expect(formatSubjectTitle('TEMAS SEL. DE SISTEMAS INTELIGENTES')).toBe(
+      'Temas Sel. de Sistemas Inteligentes'
+    );
     expect(formatSubjectTitle('Diseño de sistemas distribuidos')).toBe(
       'Diseño de sistemas distribuidos'
     );
@@ -414,5 +424,28 @@ describe('Mobile Kardex', () => {
     expect(storedSubjects).toContain('SERVICIO SOCIAL');
     expect(storedSubjects).toContain('OPTATIVA ACFP');
     expect(storedSubjects).toContain('ING III');
+  });
+
+  it('cloaks before enhancement and reveals the document immediately once mounted or when disabled', async () => {
+    syncEnhancementsHint(true, document);
+    syncThemeHint('dark', document);
+    mountFixture();
+
+    expect(cloakDocumentIfEnabled(document)).toBe(true);
+    expect(document.documentElement.hasAttribute(READY_ATTR)).toBe(false);
+    expect(document.documentElement.dataset.theme).toBe('dark');
+
+    await enhanceKardexPage(document);
+    expect(document.documentElement.getAttribute(READY_ATTR)).toBe('true');
+
+    // When enhancements are disabled, anti-FOUC reveals immediately instead of cloaking
+    document.documentElement.removeAttribute(READY_ATTR);
+    syncEnhancementsHint(false, document);
+    expect(cloakDocumentIfEnabled(document)).toBe(false);
+    expect(document.documentElement.getAttribute(READY_ATTR)).toBe('true');
+
+    // Reset hints for subsequent tests
+    syncEnhancementsHint(true, document);
+    syncThemeHint('auto', document);
   });
 });

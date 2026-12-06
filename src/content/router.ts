@@ -6,9 +6,13 @@ import { enhancePersonalDataPage } from './pages/personal-data-page';
 import { enhanceSchedulePage, isScheduleResultDocument } from './pages/schedule-page';
 import { enhanceStudentStatusPage } from './pages/student-status-page';
 import { detectSiasePage } from '@/utils/siase-url';
+import { revealDocument } from '@/utils/cloak';
 import { enhancementsEnabled } from '@/utils/enhancements';
 export async function routeSiasePage(url: URL, frameDocument: Document): Promise<void> {
-  if (!(await enhancementsEnabled())) return;
+  if (!(await enhancementsEnabled())) {
+    revealDocument(frameDocument);
+    return;
+  }
 
   const page = detectSiasePage(url);
   if (page === 'kardex') {
@@ -16,6 +20,7 @@ export async function routeSiasePage(url: URL, frameDocument: Document): Promise
     return;
   }
 
+  revealDocument(frameDocument);
   if (window.name === 'center') initializeCenterGameUi(frameDocument, url);
   const isScheduleResponse =
     url.pathname.endsWith('/control.p') && isScheduleResultDocument(frameDocument);

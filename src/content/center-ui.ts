@@ -1,6 +1,8 @@
 import { createElement } from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import type { StudentInfo } from '@/types/student';
+import { revealDocument } from '@/utils/cloak';
 import { getStorageValue, setStorageValue } from '@/utils/storage';
 import { parseStudentInfo } from '@/utils/parser/student';
 import {
@@ -224,7 +226,10 @@ export function initializeCenterGameUi(
   frameDocument.body.classList.toggle('siase-v2-main-center', isMainCenter);
   frameDocument.getElementById('siase-plus-shell')?.remove();
 
-  if (!isMainCenter) return;
+  if (!isMainCenter) {
+    revealDocument(frameDocument);
+    return;
+  }
   try {
     const rootDocument = frameDocument.defaultView?.top?.document;
     if (rootDocument) {
@@ -233,7 +238,10 @@ export function initializeCenterGameUi(
   } catch {
     // Ignore cross-origin top frame access errors.
   }
-  if (frameDocument.getElementById('siase-threads-root')) return;
+  if (frameDocument.getElementById('siase-threads-root')) {
+    revealDocument(frameDocument);
+    return;
+  }
 
   ensureViewportMeta(frameDocument);
   scheduleDebug('dashboard:threads:mount', { pathname: url.pathname });
@@ -278,24 +286,27 @@ export function initializeCenterGameUi(
   };
 
   const root = createRoot(mount);
-  root.render(
-    createElement(CenterDashboardRoot, {
-      ownerDocument: frameDocument,
-      hostElement,
-      initialNotices,
-      readTopFrameLinks,
-      formatPlanCode,
-      onSyncFrames: async () => {
-        await syncStudentInfoFromFrames(frameDocument);
-      },
-      onRefreshRemote: async () => {
-        await refreshDashboardData();
-      },
-      onToggleEnhancements: () => {
-        void setEnhancementsEnabled(false).then(() =>
-          frameDocument.defaultView?.top?.location.reload()
-        );
-      }
-    })
+  flushSync(() =>
+    root.render(
+      createElement(CenterDashboardRoot, {
+        ownerDocument: frameDocument,
+        hostElement,
+        initialNotices,
+        readTopFrameLinks,
+        formatPlanCode,
+        onSyncFrames: async () => {
+          await syncStudentInfoFromFrames(frameDocument);
+        },
+        onRefreshRemote: async () => {
+          await refreshDashboardData();
+        },
+        onToggleEnhancements: () => {
+          void setEnhancementsEnabled(false).then(() =>
+            frameDocument.defaultView?.top?.location.reload()
+          );
+        }
+      })
+    )
   );
+  revealDocument(frameDocument);
 }

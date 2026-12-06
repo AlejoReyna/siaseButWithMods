@@ -376,6 +376,19 @@ export function delegateNativeAction(
     const rootDoc = ownerDocument.defaultView?.top?.document;
     const frame = rootDoc?.querySelector<HTMLFrameElement>(`frame[name="${target}"]`);
     if (frame) {
+      if (target === 'center' && rootDoc && !rootDoc.documentElement.dataset.siaseHomeUrl) {
+        const currentSrc = frame.getAttribute('src') ?? ownerDocument.URL ?? '';
+        if (currentSrc && /maincenter\.htm/i.test(currentSrc)) {
+          try {
+            rootDoc.documentElement.dataset.siaseHomeUrl = new URL(
+              currentSrc,
+              ownerDocument.URL || 'https://deimos.dgi.uanl.mx/'
+            ).href;
+          } catch {
+            // Ignore malformed URLs.
+          }
+        }
+      }
       frame.setAttribute('src', href);
       return true;
     }

@@ -1,0 +1,24 @@
+@media screen {
+  html:not([data-siase-ready='true']) {
+    background: #ffffff !important;
+    color-scheme: light dark;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    html:not([data-siase-ready='true']):not([data-theme='light']) {
+      background: #101010 !important;
+    }
+  }
+
+  html:not([data-siase-ready='true'])[data-theme='dark'] {
+    background: #101010 !important;
+  }
+
+  html:not([data-siase-ready='true']) body {
+    visibility: hidden !important;
+    opacity: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+  }
+}

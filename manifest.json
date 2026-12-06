@@ -46,11 +46,21 @@
       "run_at": "document_idle"
     },
     {
+      "matches": [
+        "https://deimos.dgi.uanl.mx/*maincenter.htm*",
+        "https://deimos.dgi.uanl.mx/cgi-bin/wspd_cgi.sh/econkdx01.htm*"
+      ],
+      "js": ["src/content/anti-fouc.ts"],
+      "css": ["src/content/styles/anti-fouc.css"],
+      "all_frames": true,
+      "run_at": "document_start"
+    },
+    {
       "matches": ["https://deimos.dgi.uanl.mx/*maincenter.htm*"],
       "js": ["src/content/center-frame.ts", "src/content/profile-card-patch.ts"],
       "css": ["src/content/styles/center-v2.css", "src/content/styles/notifications.css"],
       "all_frames": true,
-      "run_at": "document_idle"
+      "run_at": "document_end"
     },
     {
       "matches": [
@@ -94,7 +104,7 @@
       "js": ["src/content/router.ts"],
       "css": ["src/content/styles/center-v2.css"],
       "all_frames": true,
-      "run_at": "document_idle"
+      "run_at": "document_end"
     },
     {
       "matches": ["https://deimos.dgi.uanl.mx/cgi-bin/wspd_cgi.sh/CdGymins01.htm*"],
