@@ -15,11 +15,11 @@ npm install
 npm run dev            # build de desarrollo (carga dist/ como extensión descomprimida)
 npm run build          # tsc --noEmit + vite build
 npm test               # vitest run
-npm run lint           # hoy falla: ESLint "latest" exige flat config y el repo usa .eslintrc.cjs
+npm run lint           # ESLint (flat config en eslint.config.js)
 npm run format:check
 ```
 
-Antes de dar una tarea por terminada corre `npm test` y `npm run build` (y `npm run lint` cuando se migre a `eslint.config.js`).
+Antes de dar una tarea por terminada corre `npm test`, `npm run lint` y `npm run build`. CI (`.github/workflows/ci.yml`) corre lo mismo en cada PR.
 
 ## Mapa del código
 
@@ -76,7 +76,7 @@ Las skills viven en `.agents/skills/` (formato estándar `SKILL.md`) y están en
 
 ## Cosas que confunden
 
-- **`dist/` está en git** y es lo que se instala. No lo edites a mano; regenéralo con `npm run build` y súbelo en un commit separado (`chore(dist): …`) solo cuando la rama lo necesite.
+- **`dist/` no está en git** (está en `.gitignore`). Se genera con `npm run build`; los usuarios instalan el `.zip` que publica el workflow de Release.
 - **`src/content/career-landing.ts` no se carga**: no está en el manifest ni lo importa ningún script activo desde el rebuild. Su widget de Nexus, la exportación `.ics` y el selector de temas no están activos. No lo tomes como referencia del comportamiento actual.
 - **Firefox no está soportado**: el manifest solo declara `background.service_worker`.
 - Las dependencias en `package.json` usan `latest`; si algo deja de compilar tras `npm install`, sospecha de una versión nueva.
