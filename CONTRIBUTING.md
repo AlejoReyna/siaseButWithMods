@@ -135,6 +135,7 @@ Si encuentras un problema de seguridad (por ejemplo, algo que exponga la sesión
   ```
 
   El workflow valida que el tag coincida con el manifest, construye, y crea un GitHub Release con `oh-my-siase-v0.2.0.zip` y notas generadas.
+
 - **Chrome Web Store (opcional)**: desactivado por defecto. Para activarlo agrega la variable de repo `CWS_PUBLISH=true` y los secrets `CWS_EXTENSION_ID`, `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET` y `CWS_REFRESH_TOKEN` (credenciales OAuth de la [API de Chrome Web Store](https://developer.chrome.com/docs/webstore/using-api)).
 
 ## Licencia
