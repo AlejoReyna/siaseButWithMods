@@ -1,7 +1,9 @@
 import type { GradeSnapshot } from '@/types/grades';
 import type { KardexEntry, KardexSummary } from '@/types/kardex';
+import type { NexusSnapshot } from '@/types/nexus';
 import type { ScheduleSlot, Weekday } from '@/types/schedule';
 import type { CachedNotice } from '@/types/storage';
+import { filterNexusActivities } from '@/utils/parser/nexus';
 import { getStorageValue } from '@/utils/storage';
 
 export const MCP_NATIVE_HOST = 'com.siase.mcp';
@@ -25,6 +27,7 @@ export interface McpStorageSnapshot {
   cachedNotices?: CachedNotice[];
   kardexSnapshot?: KardexSummary;
   gradeSnapshot?: GradeSnapshot;
+  nexusSnapshot?: NexusSnapshot;
 }
 
 type ShortDay = 'lun' | 'mar' | 'mie' | 'jue' | 'vie' | 'sab';
@@ -276,17 +279,110 @@ export function executeMcpTool(
     return { ok: true, data: { projectedAverage: gradesAverage, addedCount: grades.length } };
   }
 
+  if (tool === 'get_nexus_courses') {
+    const nexus = snapshot.nexusSnapshot;
+    if (!nexus) {
+      return {
+        ok: false,
+        error: 'Abre Nexus desde SIASE una vez para sincronizar tus cursos y actividades'
+      };
+    }
+    return {
+      ok: true,
+      data: {
+        courses: nexus.courses,
+        capturedAt: nexus.capturedAt
+      }
+    };
+  }
+
+  if (tool === 'get_nexus_activities') {
+    const nexus = snapshot.nexusSnapshot;
+    if (!nexus) {
+      return {
+        ok: false,
+        error: 'Abre Nexus desde SIASE una vez para sincronizar tus cursos y actividades'
+      };
+    }
+    const courseId = typeof args.courseId === 'number' ? Math.trunc(args.courseId) : undefined;
+    const status =
+      args.status === 'pending' || args.status === 'submitted' || args.status === 'all'
+        ? args.status
+        : 'pending';
+    const upcomingDays =
+      typeof args.upcomingDays === 'number'
+        ? Math.max(1, Math.min(90, Math.trunc(args.upcomingDays)))
+        : undefined;
+    const items = filterNexusActivities(
+      nexus.activities,
+      { courseId, status, upcomingDays },
+      now
+    ).map((item) => ({
+      id: item.id,
+      courseId: item.courseId,
+      courseName: item.courseName,
+      title: item.title,
+      kind: item.kind,
+      weight: item.weight ?? null,
+      dueDate: item.dueDate ?? item.endDate ?? null,
+      submitted: item.submitted,
+      late: item.late ?? false,
+      inTeam: item.inTeam ?? false
+    }));
+    return {
+      ok: true,
+      data: {
+        status,
+        activities: items,
+        capturedAt: nexus.capturedAt
+      }
+    };
+  }
+
+  if (tool === 'get_nexus_grades') {
+    const nexus = snapshot.nexusSnapshot;
+    if (!nexus) {
+      return {
+        ok: false,
+        error: 'Abre Nexus desde SIASE una vez para sincronizar tus cursos y actividades'
+      };
+    }
+    const courseId = typeof args.courseId === 'number' ? Math.trunc(args.courseId) : undefined;
+    const grades = nexus.activities
+      .filter((item) => courseId === undefined || item.courseId === courseId)
+      .map((item) => ({
+        id: item.id,
+        courseId: item.courseId,
+        courseName: item.courseName,
+        title: item.title,
+        kind: item.kind,
+        weight: item.weight ?? null,
+        submitted: item.submitted,
+        score: item.score ?? null
+      }));
+    return {
+      ok: true,
+      data: {
+        courseId: courseId ?? null,
+        grades,
+        capturedAt: nexus.capturedAt
+      }
+    };
+  }
+
   return { ok: false, error: `Herramienta no soportada: ${tool}` };
 }
 
 async function readCachedSnapshot(): Promise<McpStorageSnapshot> {
-  const [scheduleSlots, cachedNotices, kardexSnapshot, gradeSnapshot] = await Promise.all([
-    getStorageValue('scheduleSlots'),
-    getStorageValue('cachedNotices'),
-    getStorageValue('kardexSnapshot'),
-    getStorageValue('gradeSnapshot')
-  ]);
-  return { scheduleSlots, cachedNotices, kardexSnapshot, gradeSnapshot };
+  const [scheduleSlots, cachedNotices, kardexSnapshot, gradeSnapshot, nexusSnapshot] =
+    await Promise.all([
+      getStorageValue('scheduleSlots'),
+      getStorageValue('cachedNotices'),
+      getStorageValue('kardexSnapshot'),
+      getStorageValue('gradeSnapshot'),
+      getStorageValue('nexusSnapshot')
+    ]);
+  return { scheduleSlots, cachedNotices, kardexSnapshot, gradeSnapshot, nexusSnapshot };
 }
 
 export interface McpBridgeController {

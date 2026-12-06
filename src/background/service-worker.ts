@@ -8,6 +8,11 @@ import type {
 import { handleAlarm, registerGradeCheckAlarm } from './alarms';
 import { handleGradeRefresh } from './grade-monitor';
 import { initializeMcpBridge } from './mcp-bridge';
+import {
+  isNexusSessionFresh,
+  syncNexusSnapshotFromSession,
+  type RawNexusSessionPayload
+} from './nexus-sync';
 
 const NEXUS_LOG_PREFIX = '[SIASE Plus Nexus SW]';
 const NEXUS_REQUEST_TIMEOUT_MS = 10000;
@@ -240,8 +245,40 @@ export function initializeServiceWorker(): void {
         nexusSessionStorage: message.session,
         nexusSessionCapturedAt: Date.now()
       });
+      void syncNexusSnapshotFromSession(message.session as RawNexusSessionPayload);
       console.info(`${NEXUS_LOG_PREFIX} session captured from Nexus page`);
       return false;
+    }
+
+    if (message.type === 'SYNC_NEXUS_SNAPSHOT') {
+      chrome.storage.local
+        .get(['nexusSessionStorage'])
+        .then(async (data) => {
+          const session = data.nexusSessionStorage as RawNexusSessionPayload | undefined;
+          if (!isNexusSessionFresh(session)) {
+            sendResponse({
+              ok: false,
+              status: 401,
+              error: 'Abre Nexus desde SIASE una vez para sincronizar tus cursos y actividades'
+            });
+            return;
+          }
+          const snapshot = await syncNexusSnapshotFromSession(session!);
+          sendResponse({
+            ok: Boolean(snapshot),
+            status: snapshot ? 200 : 502,
+            data: snapshot ?? undefined,
+            error: snapshot ? undefined : 'No se pudieron actualizar las actividades de Nexus'
+          });
+        })
+        .catch((error) => {
+          sendResponse({
+            ok: false,
+            status: 0,
+            error: error instanceof Error ? error.message : 'No se pudo sincronizar Nexus'
+          });
+        });
+      return true;
     }
 
     if (message.type === 'GET_CAPTURED_NEXUS_SESSION') {

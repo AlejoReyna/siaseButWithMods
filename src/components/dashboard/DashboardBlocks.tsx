@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/primitives';
 import { SectionCards } from './SectionCards';
 import { ChartAreaInteractive } from './ChartAreaInteractive';
 import { AcademicDataTable } from './AcademicDataTable';
+import { NexusActivitiesCard } from './NexusActivitiesCard';
 
 export interface DashboardBlocksProps {
   data: DashboardSnapshotData;
@@ -83,6 +84,8 @@ export function DashboardBlocks({
         onOpenSchedule={onOpenSchedule}
         onOpenNotices={onOpenNotices}
       />
+
+      <NexusActivitiesCard nexus={data.nexus} />
 
       <ChartAreaInteractive metrics={metrics} onSync={onSync} isSyncing={isSyncing} />
 

@@ -1,6 +1,7 @@
 import type { GradeSnapshot } from './grades';
 import type { KardexSummary } from './kardex';
 import type { MenuItem } from './menu';
+import type { NexusSnapshot } from './nexus';
 import type { ScheduleSlot } from './schedule';
 import type { StudentInfo, StudentStatus } from './student';
 import type { SiaseDebugLog } from './debug';
@@ -20,6 +21,8 @@ export interface StorageSchema {
   menuItems: MenuItem[];
   pinnedMenuIds: string[];
   kardexSnapshot: KardexSummary;
+  /** Lightweight snapshot of active Nexus courses and portfolio activities (read-only). */
+  nexusSnapshot: NexusSnapshot;
   /** Lightweight snapshot of SIASE notices for offline/MCP reads (no DOM nodes or PII). */
   cachedNotices: CachedNotice[];
   /** Query params de sesión de WebSpeed capturados del frame top/left de default.htm */

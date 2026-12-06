@@ -1584,6 +1584,115 @@ a {
   text-decoration: underline;
 }
 
+.st-nexus-header {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.st-nexus-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.st-nexus-title-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.st-nexus-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.st-nexus-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.st-nexus-empty {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--muted-foreground);
+}
+
+.st-nexus-empty-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-sm);
+  color: var(--muted-foreground);
+}
+
+.st-nexus-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.st-nexus-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.st-nexus-item:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.st-nexus-item-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.st-nexus-item-title {
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.st-nexus-item-meta {
+  font-size: var(--text-xs);
+  color: var(--muted-foreground);
+}
+
+.st-nexus-item-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.st-nexus-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.st-nexus-due {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-xs);
+  color: var(--muted-foreground);
+}
+
 /* ==========================================================================
    5. PROCEDURES MENU (sticky search + 5 groups + ≥54px rows)
    ========================================================================== */
