@@ -98,7 +98,7 @@ Además:
 
 ## Estilo de código
 
-El proyecto ya incluye configuración de ESLint (`.eslintrc.cjs`) y Prettier (`.prettierrc`); corre `npm run format` antes de hacer commit.
+El proyecto ya incluye configuración de ESLint (`eslint.config.js`) y Prettier (`.prettierrc`); corre `npm run format` antes de hacer commit.
 
 - TypeScript en todo el código nuevo; evita `any`.
 - Nombres de variables y funciones en inglés; los textos que ve el estudiante, en español.
@@ -124,6 +124,18 @@ Abre un [issue](https://github.com/AlejoReyna/siaseButWithMods/issues) e incluye
 ## Reportar vulnerabilidades
 
 Si encuentras un problema de seguridad (por ejemplo, algo que exponga la sesión o los datos de un estudiante), **no abras un issue público**. Repórtalo de forma privada desde la pestaña **Security → Report a vulnerability** del repositorio.
+
+## CI y versiones
+
+- **CI** (`.github/workflows/ci.yml`): en cada PR y push a `main`/`ui-rework` corre lint, typecheck, tests y build, y deja el `.zip` de la extensión como artifact del run (14 días). Si el build no coincide con el `dist/` commiteado, solo muestra una advertencia.
+- **Release** (`.github/workflows/release.yml`): para publicar una versión, sube `"version"` en `manifest.json`, haz merge y crea el tag:
+
+  ```bash
+  git tag v0.2.0 && git push origin v0.2.0
+  ```
+
+  El workflow valida que el tag coincida con el manifest, construye, y crea un GitHub Release con `oh-my-siase-v0.2.0.zip` y notas generadas.
+- **Chrome Web Store (opcional)**: desactivado por defecto. Para activarlo agrega la variable de repo `CWS_PUBLISH=true` y los secrets `CWS_EXTENSION_ID`, `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET` y `CWS_REFRESH_TOKEN` (credenciales OAuth de la [API de Chrome Web Store](https://developer.chrome.com/docs/webstore/using-api)).
 
 ## Licencia
 

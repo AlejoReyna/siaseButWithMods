@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main, ui-rework]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Lint, typecheck, test y build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Tests
+        run: npm test
+
+      - name: Build
+        run: npx vite build
+
+      - name: ¿dist/ está al día?
+        run: |
+          if [ -n "$(git status --porcelain -- dist)" ]; then
+            echo "::warning title=dist desactualizado::El build no coincide con el dist/ commiteado. Corre 'npm run build' y commitea dist/."
+            git status --short -- dist
+          fi
+
+      - name: Empaquetar extensión
+        run: cd dist && zip -qr ../oh-my-siase-${GITHUB_SHA::7}.zip .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oh-my-siase-${{ github.sha }}
+          path: oh-my-siase-*.zip
+          retention-days: 14

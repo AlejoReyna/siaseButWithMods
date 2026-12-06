@@ -1,0 +1,81 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag existente a publicar (ej. v0.2.0)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build y GitHub Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+      - name: Verificar que el tag coincide con manifest.json
+        run: |
+          VERSION=$(node -p "require('./dist/manifest.json').version")
+          if [ "v$VERSION" != "$TAG" ]; then
+            echo "::error::El tag $TAG no coincide con la versión del manifest (v$VERSION). Sube \"version\" en manifest.json."
+            exit 1
+          fi
+
+      - name: Empaquetar extensión
+        run: cd dist && zip -qr "../oh-my-siase-$TAG.zip" .
+
+      - name: Crear GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" "oh-my-siase-$TAG.zip" \
+            --title "Oh My SIASE $TAG" \
+            --generate-notes \
+            --verify-tag
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oh-my-siase-${{ env.TAG }}
+          path: oh-my-siase-*.zip
+
+  chrome-web-store:
+    name: Publicar en Chrome Web Store (opcional)
+    needs: release
+    runs-on: ubuntu-latest
+    # Solo corre si configuras la variable de repo CWS_PUBLISH=true y los secrets.
+    if: vars.CWS_PUBLISH == 'true'
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: oh-my-siase-${{ env.TAG }}
+
+      - name: Subir y publicar
+        env:
+          EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
+          CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+        run: npx --yes chrome-webstore-upload-cli@3 --source "oh-my-siase-$TAG.zip" --auto-publish
