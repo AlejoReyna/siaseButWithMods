@@ -6,6 +6,12 @@ import type { StudentInfo, StudentStatus } from './student';
 import type { SiaseDebugLog } from './debug';
 import type { DashboardSectionId } from './dashboard';
 
+export interface CachedNotice {
+  title: string;
+  date: string;
+  important: boolean;
+}
+
 export interface StorageSchema {
   studentInfo: StudentInfo;
   studentStatus: StudentStatus;
@@ -14,6 +20,8 @@ export interface StorageSchema {
   menuItems: MenuItem[];
   pinnedMenuIds: string[];
   kardexSnapshot: KardexSummary;
+  /** Lightweight snapshot of SIASE notices for offline/MCP reads (no DOM nodes or PII). */
+  cachedNotices: CachedNotice[];
   /** Query params de sesión de WebSpeed capturados del frame top/left de default.htm */
   siaseSessionParams: Record<string, string>;
   /** ISO timestamp for the last successful SIASE keep-alive ping. */
@@ -30,6 +38,8 @@ export interface StorageSchema {
   threadsThemePreference: 'auto' | 'light' | 'dark';
   /** Enables the enhanced SIASE presentation; false restores the native portal on reload. */
   siaseEnhancementsEnabled: boolean;
+  /** Allows local MCP clients to read cached SIASE data via native messaging (default false). */
+  mcpEnabled: boolean;
 }
 
 export type StorageKey = keyof StorageSchema;

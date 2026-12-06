@@ -33,12 +33,13 @@ const RELEVANT_STORAGE_KEYS = [
   'siaseSessionParams',
   'profilePhotoDataUrl',
   'savedNoticeIds',
-  'threadsThemePreference'
+  'threadsThemePreference',
+  'mcpEnabled'
 ] as const;
 
 async function readCachedDashboardState(
   initialNotices: ThreadsNotice[]
-): Promise<{ snapshot: DashboardSnapshotData; theme: ThemePreference }> {
+): Promise<{ snapshot: DashboardSnapshotData; theme: ThemePreference; mcpEnabled: boolean }> {
   const [
     studentInfo,
     studentStatus,
@@ -48,7 +49,8 @@ async function readCachedDashboardState(
     kardex,
     profilePhotoDataUrl,
     savedNoticeIds,
-    threadsThemePreference
+    threadsThemePreference,
+    mcpEnabled
   ] = await Promise.all([
     getStorageValue('studentInfo'),
     getStorageValue('studentStatus'),
@@ -58,7 +60,8 @@ async function readCachedDashboardState(
     getStorageValue('kardexSnapshot'),
     getStorageValue('profilePhotoDataUrl'),
     getStorageValue('savedNoticeIds'),
-    getStorageValue('threadsThemePreference')
+    getStorageValue('threadsThemePreference'),
+    getStorageValue('mcpEnabled')
   ]);
 
   return {
@@ -73,7 +76,8 @@ async function readCachedDashboardState(
       notices: initialNotices,
       savedNoticeIds: savedNoticeIds ?? []
     },
-    theme: threadsThemePreference ?? 'auto'
+    theme: threadsThemePreference ?? 'auto',
+    mcpEnabled: mcpEnabled === true
   };
 }
 
@@ -109,6 +113,7 @@ export function CenterDashboardRoot({
   });
   const [topLinks, setTopLinks] = useState<TopFrameLinks>(() => readTopFrameLinks());
   const [themePreference, setThemePreference] = useState<ThemePreference>('auto');
+  const [mcpEnabled, setMcpEnabled] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -128,10 +133,15 @@ export function CenterDashboardRoot({
 
   const hydrateFromStorage = useCallback(async () => {
     try {
-      const { snapshot: nextSnapshot, theme } = await readCachedDashboardState(initialNotices);
+      const {
+        snapshot: nextSnapshot,
+        theme,
+        mcpEnabled: nextMcpEnabled
+      } = await readCachedDashboardState(initialNotices);
       setSnapshot(nextSnapshot);
       setTopLinks(readTopFrameLinks());
       setThemePreference(theme);
+      setMcpEnabled(nextMcpEnabled);
       applyThemeAttribute(theme);
     } catch (error) {
       scheduleDebugError('dashboard:hydrate:error', error);
@@ -156,6 +166,18 @@ export function CenterDashboardRoot({
       setIsSyncing(false);
     }
   }, [hydrateFromStorage, onRefreshRemote, onSyncFrames]);
+
+  useEffect(() => {
+    if (typeof chrome === 'undefined' || !chrome.storage?.local) return;
+    const summaryNotices = initialNotices.map((notice) => ({
+      title: notice.title || notice.body.slice(0, 140),
+      date: notice.deadline || notice.date,
+      important: notice.important
+    }));
+    void setStorageValue('cachedNotices', summaryNotices).catch((error) =>
+      scheduleDebugError('dashboard:cache-notices:error', error)
+    );
+  }, [initialNotices]);
 
   useEffect(() => {
     let active = true;
@@ -224,12 +246,20 @@ export function CenterDashboardRoot({
     setSnapshot((current) => ({ ...current, profilePhotoDataUrl: undefined }));
   }, []);
 
+  const handleToggleMcp = useCallback((next: boolean) => {
+    setMcpEnabled(next);
+    void setStorageValue('mcpEnabled', next).catch((error) =>
+      scheduleDebugError('dashboard:mcp-toggle:error', error)
+    );
+  }, []);
+
   return (
     <SiaseThreadsApp
       data={snapshot}
       planCode={formatPlanCode(snapshot.kardex?.planName || snapshot.studentInfo?.plan)}
       ownerDocument={ownerDocument}
       themePreference={themePreference}
+      mcpEnabled={mcpEnabled}
       isLoading={isLoading}
       isSyncing={isSyncing}
       syncError={syncError}
@@ -241,6 +271,7 @@ export function CenterDashboardRoot({
       onToggleSaveNotice={handleToggleSaveNotice}
       onCycleTheme={handleCycleTheme}
       onToggleEnhancements={onToggleEnhancements}
+      onToggleMcp={handleToggleMcp}
       onSelectPhotoFile={handleSelectPhotoFile}
       onRemovePhoto={handleRemovePhoto}
     />

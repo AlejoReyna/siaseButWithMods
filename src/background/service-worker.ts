@@ -7,6 +7,7 @@ import type {
 } from '@/types/chrome-messages';
 import { handleAlarm, registerGradeCheckAlarm } from './alarms';
 import { handleGradeRefresh } from './grade-monitor';
+import { initializeMcpBridge } from './mcp-bridge';
 
 const NEXUS_LOG_PREFIX = '[SIASE Plus Nexus SW]';
 const NEXUS_REQUEST_TIMEOUT_MS = 10000;
@@ -14,7 +15,10 @@ const UANL_NEWS_URL = 'https://www.uanl.mx/noticias/';
 
 function redactNexusLogValue(value: string): string {
   return value
-    .replace(/("?(?:Token|Clave|Password|Contrasena|Contraseña)"?\s*[:=]\s*")([^"]+)/gi, '$1[redacted]')
+    .replace(
+      /("?(?:Token|Clave|Password|Contrasena|Contraseña)"?\s*[:=]\s*")([^"]+)/gi,
+      '$1[redacted]'
+    )
     .replace(/((?:Token|Clave|Password|Contrasena|Contraseña)=)([^&\s]+)/gi, '$1[redacted]')
     .slice(0, 600);
 }
@@ -199,6 +203,8 @@ async function handleUanlNewsRequest(
 }
 
 export function initializeServiceWorker(): void {
+  initializeMcpBridge();
+
   chrome.runtime.onInstalled.addListener(() => {
     void registerGradeCheckAlarm();
   });
@@ -252,8 +258,7 @@ export function initializeServiceWorker(): void {
           // al llamar a la API con un token caducado.
           if (session?.Sesion?.FechaInicio && typeof session.Sesion.TiempoRestante === 'number') {
             const expiry =
-              new Date(session.Sesion.FechaInicio).getTime() +
-              session.Sesion.TiempoRestante * 1000;
+              new Date(session.Sesion.FechaInicio).getTime() + session.Sesion.TiempoRestante * 1000;
             const MARGIN_MS = 2 * 60 * 1000;
             if (Date.now() > expiry - MARGIN_MS) {
               console.info(`${NEXUS_LOG_PREFIX} cached session expired in SW; discarding`);
