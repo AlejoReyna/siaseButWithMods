@@ -15,32 +15,37 @@ npm install
 npm run dev            # build de desarrollo (carga dist/ como extensión descomprimida)
 npm run build          # tsc --noEmit + vite build
 npm test               # vitest run
-npm run lint
+npm run lint           # hoy falla: ESLint "latest" exige flat config y el repo usa .eslintrc.cjs
 npm run format:check
 ```
 
-Antes de dar una tarea por terminada corre `npm test`, `npm run lint` y `npm run build`.
+Antes de dar una tarea por terminada corre `npm test` y `npm run build` (y `npm run lint` cuando se migre a `eslint.config.js`).
 
 ## Mapa del código
 
-| Ruta                                | Qué hay                                                                                   |
-| ----------------------------------- | ----------------------------------------------------------------------------------------- |
-| `manifest.json`                     | Qué script y CSS se inyecta en cada URL de SIASE. Es la fuente de verdad de qué está activo |
-| `src/content/frameset-injector.ts`  | Se ejecuta en `default.htm` (frameset raíz)                                               |
-| `src/content/top-frame.ts`          | Header; incluye el interruptor para activar/desactivar mejoras                            |
-| `src/content/left-frame.ts`         | Menú lateral (`src/components/SmartSidebar.tsx`)                                          |
-| `src/content/center-frame.ts`       | Frame central; `center-ui.ts` arma el dashboard                                           |
-| `src/content/router.ts`             | Despacha páginas `wspd_cgi.sh` registradas en `SIASE_ENDPOINTS` (`src/utils/siase-url.ts`) |
-| `src/content/service-page.ts`       | Despacha selector de carrera, créditos y carga de documentos (`SERVICE_ROUTES`)            |
-| `src/content/receipt-page.ts`       | Recibos (entrada propia en el manifest)                                                   |
-| `src/content/pages/*.ts`            | Una función `enhance…Page(frameDocument)` por página                                       |
-| `src/content/styles/*.css`          | CSS inyectado; `*-v2.css` es el actual                                                    |
-| `src/content/theme.ts`              | Tokens de tema aplicados al `body`                                                        |
-| `src/utils/parser/`                 | Parsers puros del HTML de SIASE (kardex, calificaciones, horario, menú, estudiante)       |
-| `src/background/`                   | Service worker, alarmas, monitor de calificaciones y notificaciones                       |
-| `src/popup/`, `src/historia/`       | Popup y página de historia del proyecto                                                   |
-| `src/tests/` + `src/tests/fixtures/`| Pruebas Vitest y HTML de ejemplo                                                          |
-| `docs/siase-ui-rebuild/`            | Auditoría de cada página/endpoint del portal real: empieza por su `README.md`             |
+| Ruta                                              | Qué hay                                                                                             |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `manifest.json`                                   | Qué script y CSS se inyecta en cada URL de SIASE. Es la fuente de verdad de qué está activo         |
+| `src/content/frameset-injector.ts`                | Se ejecuta en `default.htm` (frameset raíz)                                                         |
+| `src/content/top-frame.ts`                        | Header; incluye el interruptor para activar/desactivar mejoras                                      |
+| `src/content/left-frame.ts`                       | Menú lateral (`src/components/SmartSidebar.tsx`)                                                    |
+| `src/content/center-frame.ts`                     | Frame central; `center-ui.ts` monta la app estilo Threads en un Shadow Root (`#siase-threads-root`) |
+| `src/components/threads/`                         | App React del inicio: feed de avisos, trámites, horario, perfil, drawer de navegación               |
+| `src/components/dashboard/`, `src/components/ui/` | Bloques del dashboard (tarjetas, gráfica, tabla) y primitivas compartidas (skeleton, error)         |
+| `src/utils/threads-adapter.ts`                    | Convierte datos leídos de SIASE en avisos y métricas para la app Threads                            |
+| `src/content/styles/threads-*.css`                | Tokens (nombres compatibles con shadcn/ui) y estilos del Shadow Root                                |
+| `src/content/session-trace.ts`                    | Corre en todos los frames y clasifica la página/estado de sesión (sin leer datos personales)        |
+| `src/content/router.ts`                           | Despacha páginas `wspd_cgi.sh` registradas en `SIASE_ENDPOINTS` (`src/utils/siase-url.ts`)          |
+| `src/content/service-page.ts`                     | Despacha selector de carrera, créditos y carga de documentos (`SERVICE_ROUTES`)                     |
+| `src/content/receipt-page.ts`                     | Recibos (entrada propia en el manifest)                                                             |
+| `src/content/pages/*.ts`                          | Una función `enhance…Page(frameDocument)` por página                                                |
+| `src/content/styles/*.css`                        | CSS inyectado; `*-v2.css` es el actual                                                              |
+| `src/content/theme.ts`                            | Tokens de tema aplicados al `body`                                                                  |
+| `src/utils/parser/`                               | Parsers puros del HTML de SIASE (kardex, calificaciones, horario, menú, estudiante)                 |
+| `src/background/`                                 | Service worker, alarmas, monitor de calificaciones y notificaciones                                 |
+| `src/popup/`, `src/historia/`                     | Popup y página de historia del proyecto                                                             |
+| `src/tests/` + `src/tests/fixtures/`              | Pruebas Vitest y HTML de ejemplo                                                                    |
+| `docs/siase-ui-rebuild/`                          | Auditoría de cada página/endpoint del portal real: empieza por su `README.md`                       |
 
 ## Convenciones
 
@@ -50,7 +55,18 @@ Antes de dar una tarea por terminada corre `npm test`, `npm run lint` y `npm run
 - Los parsers son funciones puras que reciben un `Document`; la lógica de DOM y `chrome.*` va en `src/content/` o `src/background/`.
 - Persistencia vía `getStorageValue` / `setStorageValue` (`src/utils/storage.ts`) con las llaves tipadas en `src/types/storage.ts`.
 - Nombres en inglés; textos visibles para el estudiante en español.
-- Para recetas paso a paso usa las skills de `.agents/skills/`.
+- Tema de la app: preferencia `threadsThemePreference` (`auto` | `light` | `dark`) en storage; `auto` sigue `prefers-color-scheme`.
+
+## Skills y agentes
+
+Las skills viven en `.agents/skills/` (formato estándar `SKILL.md`) y están enlazadas en `.claude/skills/` para Claude Code. Si agregas una skill, crea también su symlink.
+
+| Skill / agente                     | Cuándo usarla                                                                |
+| ---------------------------------- | ---------------------------------------------------------------------------- |
+| `.agents/skills/siase-page`        | Agregar o cambiar la mejora de una página concreta de SIASE                  |
+| `.agents/skills/siase-parser-test` | Escribir o arreglar un parser y sus pruebas con fixtures anonimizados        |
+| `.agents/skills/siase-threads`     | Cualquier cambio de la UI estilo Threads (tokens, vistas, móvil, Shadow DOM) |
+| `.claude/agents/siase-reviewer.md` | Subagente que revisa un diff contra estas reglas antes de abrir un PR        |
 
 ## Datos personales (obligatorio)
 
@@ -60,7 +76,7 @@ Antes de dar una tarea por terminada corre `npm test`, `npm run lint` y `npm run
 
 ## Cosas que confunden
 
-- **`dist/` está en git** y es lo que se instala. No lo edites a mano ni lo incluyas en PRs salvo que te lo pidan.
+- **`dist/` está en git** y es lo que se instala. No lo edites a mano; regenéralo con `npm run build` y súbelo en un commit separado (`chore(dist): …`) solo cuando la rama lo necesite.
 - **`src/content/career-landing.ts` no se carga**: no está en el manifest ni lo importa ningún script activo desde el rebuild. Su widget de Nexus, la exportación `.ics` y el selector de temas no están activos. No lo tomes como referencia del comportamiento actual.
 - **Firefox no está soportado**: el manifest solo declara `background.service_worker`.
 - Las dependencias en `package.json` usan `latest`; si algo deja de compilar tras `npm install`, sospecha de una versión nueva.
@@ -68,12 +84,12 @@ Antes de dar una tarea por terminada corre `npm test`, `npm run lint` y `npm run
 
 ## Contexto adicional
 
-| Archivo                                                     | Contenido                                                              |
-| ----------------------------------------------------------- | ---------------------------------------------------------------------- |
-| [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)              | Cómo se inyecta la extensión en el navegador (3 diagramas)             |
-| [DEVELOPMENT.md](./DEVELOPMENT.md)                          | Referencia técnica y bitácora del proyecto                            |
-| [docs/siase-ui-rebuild/](./docs/siase-ui-rebuild/README.md) | Mapa de páginas, endpoints y DOM del portal SIASE                      |
-| `.agents/context/notes/eselcarrera-reference.md`            | Referencia de `eselcarrera.htm` y patrones de subpáginas               |
-| `.agents/context/notes/nexus-widget-debug.md`               | Cómo funcionaba el widget de Nexus (código hoy inactivo)               |
-| `.agents/context/notes/project-updates.md`                  | Bitácora antigua (abril 2026)                                          |
+| Archivo                                                     | Contenido                                                               |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------- |
+| [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)              | Cómo se inyecta la extensión en el navegador (3 diagramas)              |
+| [DEVELOPMENT.md](./DEVELOPMENT.md)                          | Referencia técnica y bitácora del proyecto                              |
+| [docs/siase-ui-rebuild/](./docs/siase-ui-rebuild/README.md) | Mapa de páginas, endpoints y DOM del portal SIASE                       |
+| `.agents/context/notes/eselcarrera-reference.md`            | Referencia de `eselcarrera.htm` y patrones de subpáginas                |
+| `.agents/context/notes/nexus-widget-debug.md`               | Cómo funcionaba el widget de Nexus (código hoy inactivo)                |
+| `.agents/context/notes/project-updates.md`                  | Bitácora antigua (abril 2026)                                           |
 | `.agents/context/prompts/`                                  | Prompts usados para implementar features: kardex, avisos, carrera, etc. |
