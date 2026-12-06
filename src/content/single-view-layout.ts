@@ -11,7 +11,23 @@ type SiaseLayoutWindow = Window & {
 const TOP_NAV_HEIGHT = 0;
 const SIDEBAR_WIDTH = 264;
 const COLLAPSED_SIDEBAR_WIDTH = 72;
+const MOBILE_BREAKPOINT_PX = 768;
 const SIDEBAR_ANIMATION_DURATION = 260;
+
+function ensureRootViewportMeta(rootDocument: Document): void {
+  const head = rootDocument.head;
+  if (!head) return;
+  let meta = head.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+  if (!meta) {
+    meta = rootDocument.createElement('meta');
+    meta.name = 'viewport';
+    head.append(meta);
+  }
+  const content = meta.getAttribute('content') ?? '';
+  if (!content.includes('viewport-fit=cover')) {
+    meta.setAttribute('content', 'width=device-width, initial-scale=1, viewport-fit=cover');
+  }
+}
 
 function getRootDocument(): Document {
   try {
@@ -21,7 +37,13 @@ function getRootDocument(): Document {
   }
 }
 
+function isMobileViewport(rootDocument: Document): boolean {
+  const width = rootDocument.defaultView?.innerWidth ?? window.innerWidth;
+  return Number.isFinite(width) && width > 0 && width <= MOBILE_BREAKPOINT_PX;
+}
+
 function getSidebarWidth(rootDocument: Document): number {
+  if (isMobileViewport(rootDocument)) return 0;
   return rootDocument.documentElement.dataset.siaseSidebarCollapsed === 'true'
     ? COLLAPSED_SIDEBAR_WIDTH
     : SIDEBAR_WIDTH;
@@ -35,6 +57,7 @@ function getLayout(rootDocument: Document): PortalLayout {
 }
 
 function applyLayout(rootDocument: Document): void {
+  ensureRootViewportMeta(rootDocument);
   const { rows, cols } = getLayout(rootDocument);
   const framesets = Array.from(rootDocument.querySelectorAll<HTMLFrameSetElement>('frameset'));
 

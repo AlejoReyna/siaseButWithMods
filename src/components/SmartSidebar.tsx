@@ -1,10 +1,19 @@
 import { useMemo, useState } from 'react';
 import {
-  BookOpen,
+  type LucideIcon,
   CalendarDays,
-  ChevronLeft,
+  PanelLeftClose,
   ChevronDown,
-  ChevronRight,
+  PanelLeftOpen,
+  School,
+  Landmark,
+  ListChecks,
+  Ticket,
+  Languages,
+  ClipboardPenLine,
+  LayoutGrid,
+  ExternalLink,
+  Palette,
   CircleDollarSign,
   FileCheck2,
   GraduationCap,
@@ -13,7 +22,6 @@ import {
   Pin,
   Search,
   Settings,
-  Sparkles,
   UserRound
 } from 'lucide-react';
 import type { MenuCategory, MenuItem } from '@/types/menu';
@@ -50,8 +58,17 @@ const categoryMeta = {
   payments: { label: 'Finanzas', icon: CircleDollarSign },
   services: { label: 'Trámites', icon: FileCheck2 },
   profile: { label: 'Perfil', icon: UserRound },
-  other: { label: 'Otros servicios', icon: Sparkles }
-} satisfies Record<MenuCategory, { label: string; icon: typeof BookOpen }>;
+  other: { label: 'Otros servicios', icon: LayoutGrid }
+} satisfies Record<MenuCategory, { label: string; icon: LucideIcon }>;
+
+const moduleIcons = [
+  { label: /^escolar/i, icon: School },
+  { label: /^tesorer/i, icon: Landmark },
+  { label: /^dgppe/i, icon: ListChecks },
+  { label: /^afi\b/i, icon: Ticket },
+  { label: /^english/i, icon: Languages },
+  { label: /^exci/i, icon: ClipboardPenLine }
+];
 
 export function SmartSidebar({
   items,
@@ -71,7 +88,7 @@ export function SmartSidebar({
   const [localQuery, setLocalQuery] = useState(query);
   const [localPinnedIds, setLocalPinnedIds] = useState(pinnedIds);
   const [activeId, setActiveId] = useState<string>();
-  const [activeModuleHref, setActiveModuleHref] = useState(moduleLinks[0]?.href);
+  const activeModuleHref = document.URL;
   const [isCollapsed, setIsCollapsed] = useState(initialCollapsed);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const headerLinks = [...moduleLinks, ...serviceLinks];
@@ -142,11 +159,13 @@ export function SmartSidebar({
   }
 
   function toggleCollapsed(): void {
-    setIsCollapsed((current) => {
-      const next = !current;
-      onToggleCollapsed?.(next);
-      return next;
-    });
+    const next = !isCollapsed;
+    if (next) {
+      updateQuery('');
+      setSettingsOpen(false);
+    }
+    setIsCollapsed(next);
+    onToggleCollapsed?.(next);
   }
 
   function renderItem(item: MenuItem): JSX.Element {
@@ -163,7 +182,7 @@ export function SmartSidebar({
           title={item.label}
         >
           <span>{item.label}</span>
-          {item.target !== 'center' ? <em>{item.target === '_top' ? '↗' : '＋'}</em> : null}
+          {opensNewContext && <ExternalLink size={14} aria-label="Abre otra ventana" />}
         </a>
         <button
           className={pinned ? 'siase-v2-pin is-pinned' : 'siase-v2-pin'}
@@ -184,37 +203,15 @@ export function SmartSidebar({
     >
       <div className="siase-v2-sidebar__top">
         <div className="siase-v2-sidebar__top-row">
-          <button
-            className="siase-v2-sidebar__brand"
-            type="button"
-            aria-label="Inicio de SIASE"
-            title="Inicio de SIASE"
-            onClick={handleHome}
-          >
-            <span className="siase-v2-sidebar__brand-mark" aria-hidden="true">U</span>
-            <span className="siase-v2-sidebar__brand-name" aria-hidden="true">
-              <strong>UANL</strong>
-              <em>SIASE</em>
+          <div className="siase-v2-sidebar__brand">
+            <span className="siase-v2-sidebar__brand-mark" aria-hidden="true">
+              U
             </span>
-          </button>
-          <button
-            className={
-              enhancementsActive
-                ? 'siase-v2-sidebar__style-toggle'
-                : 'siase-v2-sidebar__style-toggle is-native'
-            }
-            type="button"
-            aria-pressed={!enhancementsActive}
-            aria-label={
-              enhancementsActive
-                ? 'Comparar con la versión original de SIASE'
-                : 'Activar estilos de Oh My SIASE'
-            }
-            title={enhancementsActive ? 'Ver versión original' : 'Activar Oh My SIASE'}
-            onClick={onToggleEnhancements}
-          >
-            <span aria-hidden="true">◐</span>
-          </button>
+            <span>
+              <strong>UANL</strong>
+              <small>SIASE</small>
+            </span>
+          </div>
           <button
             className="siase-v2-sidebar__collapse-toggle"
             type="button"
@@ -225,9 +222,9 @@ export function SmartSidebar({
             onClick={toggleCollapsed}
           >
             {isCollapsed ? (
-              <ChevronRight size={17} aria-hidden="true" />
+              <PanelLeftOpen size={20} aria-hidden="true" />
             ) : (
-              <ChevronLeft size={17} aria-hidden="true" />
+              <PanelLeftClose size={20} aria-hidden="true" />
             )}
           </button>
         </div>
@@ -237,7 +234,7 @@ export function SmartSidebar({
           <input
             type="search"
             value={localQuery}
-            placeholder="Buscar"
+            placeholder="Buscar servicio"
             tabIndex={isCollapsed ? -1 : undefined}
             onChange={(event) => updateQuery(event.currentTarget.value)}
           />
@@ -249,42 +246,41 @@ export function SmartSidebar({
           className="siase-v2-home siase-v2-home--nav"
           type="button"
           onClick={handleHome}
+          aria-label="Inicio"
           title="Inicio"
         >
           <Home size={18} aria-hidden="true" />
           <span>Inicio</span>
         </button>
 
-        {headerLinks.length ? (
-          <section className="siase-v2-sidebar__modules" aria-label="Módulos y servicios del portal">
+        {headerLinks.length && !localQuery.trim() ? (
+          <section
+            className="siase-v2-sidebar__modules"
+            aria-label="Módulos y servicios del portal"
+          >
             <h2 className="siase-v2-sidebar__modules-title">Módulos</h2>
             <ul className="siase-v2-sidebar__module-list">
-              {moduleLinks.map((link) => (
-                <li key={link.href}>
-                  <a
-                    className={activeModuleHref === link.href ? 'is-active' : undefined}
-                    href={link.href}
-                    target={link.target}
-                    title={link.label}
-                    onClick={() => setActiveModuleHref(link.href)}
-                  >
-                    <span>{link.label}</span>
-                  </a>
-                </li>
-              ))}
-              {serviceLinks.map((link) => (
-                <li key={link.href}>
-                  <a
-                    href={link.href}
-                    target={link.target}
-                    title={link.label}
-                    rel={link.target === '_blank' ? 'noopener noreferrer' : undefined}
-                  >
-                    <span>{link.label}</span>
-                    {link.target !== 'center' ? <em>{link.target === '_top' ? '↗' : '＋'}</em> : null}
-                  </a>
-                </li>
-              ))}
+              {headerLinks.map((link) => {
+                const Icon =
+                  moduleIcons.find((module) => module.label.test(link.label))?.icon ?? LayoutGrid;
+                const opensWindow = link.target === '_blank' || link.target === '_new';
+                return (
+                  <li key={link.href}>
+                    <a
+                      href={link.href}
+                      target={link.target}
+                      rel={link.target === '_blank' ? 'noopener noreferrer' : undefined}
+                      aria-label={link.label}
+                      aria-current={activeModuleHref === link.href ? 'page' : undefined}
+                      title={link.label}
+                    >
+                      <Icon size={20} aria-hidden="true" />
+                      <span>{link.label}</span>
+                      {opensWindow && <ExternalLink size={14} aria-label="Abre otra ventana" />}
+                    </a>
+                  </li>
+                );
+              })}
             </ul>
           </section>
         ) : null}
@@ -296,10 +292,11 @@ export function SmartSidebar({
           </section>
         ) : null}
 
+        {groups.length > 0 && <h2>{localQuery.trim() ? 'Resultados' : 'Servicios'}</h2>}
         {groups.map(({ category, items: groupItems }) => {
           const meta = categoryMeta[category];
           const CategoryIcon = meta.icon;
-          const isOpen = Boolean(localQuery) || (!isCollapsed && openGroups[category]);
+          const isOpen = !isCollapsed && (Boolean(localQuery.trim()) || openGroups[category]);
           return (
             <section className="siase-v2-nav-group" key={category}>
               <button
@@ -307,15 +304,18 @@ export function SmartSidebar({
                 type="button"
                 aria-expanded={isOpen}
                 title={meta.label}
-                onClick={() =>
-                  isCollapsed
-                    ? toggleCollapsed()
-                    : setOpenGroups((current) => ({ ...current, [category]: !current[category] }))
-                }
+                aria-label={meta.label}
+                onClick={() => {
+                  if (isCollapsed) toggleCollapsed();
+                  setOpenGroups((current) => ({
+                    ...current,
+                    [category]: isCollapsed || !current[category]
+                  }));
+                }}
               >
                 <span>
                   <CategoryIcon size={17} aria-hidden="true" />
-                  {meta.label}
+                  <span>{meta.label}</span>
                 </span>
                 <span className="siase-v2-nav-group__count">{groupItems.length}</span>
                 <ChevronDown size={15} aria-hidden="true" />
@@ -330,50 +330,57 @@ export function SmartSidebar({
         ) : null}
       </div>
 
-      {accountLinks.length ? (
-        <section
-          className="siase-v2-sidebar__settings"
-          aria-label="Configuración de la cuenta"
+      <section className="siase-v2-sidebar__settings" aria-label="Configuración">
+        <button
+          className="siase-v2-sidebar__settings-toggle"
+          type="button"
+          aria-expanded={settingsOpen}
+          aria-controls="siase-v2-settings-links"
+          aria-label="Configuración"
+          title="Configuración"
+          onClick={() => {
+            if (isCollapsed) {
+              setSettingsOpen(true);
+              toggleCollapsed();
+              return;
+            }
+            setSettingsOpen((current) => !current);
+          }}
         >
-          <button
-            className="siase-v2-sidebar__settings-toggle"
-            type="button"
-            aria-expanded={settingsOpen}
-            aria-controls="siase-v2-settings-links"
-            title="Configuración de cuenta"
-            onClick={() => {
-              if (isCollapsed) {
-                setSettingsOpen(true);
-                toggleCollapsed();
-                return;
-              }
-              setSettingsOpen((current) => !current);
-            }}
-          >
-            <Settings size={18} aria-hidden="true" />
-            <span>Cuenta</span>
-            <ChevronDown
-              size={15}
-              aria-hidden="true"
-              className={settingsOpen ? 'is-open' : undefined}
-            />
-          </button>
-          {settingsOpen && !isCollapsed ? (
-            <ul id="siase-v2-settings-links">
-              {accountLinks.map((link) => (
-                <li key={link.href}>
-                  <a href={link.href} target={link.target} title={link.label}>
-                    {link.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </section>
-      ) : null}
+          <Settings size={18} aria-hidden="true" />
+          <span>Configuración</span>
+          <ChevronDown
+            size={15}
+            aria-hidden="true"
+            className={settingsOpen ? 'is-open' : undefined}
+          />
+        </button>
+        {settingsOpen && !isCollapsed ? (
+          <ul id="siase-v2-settings-links">
+            <li>
+              <button type="button" onClick={onToggleEnhancements}>
+                <Palette size={16} aria-hidden="true" />
+                {enhancementsActive ? 'Ver SIASE original' : 'Activar Oh My SIASE'}
+              </button>
+            </li>
+            {accountLinks.map((link) => (
+              <li key={link.href}>
+                <a href={link.href} target={link.target} title={link.label}>
+                  {link.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </section>
 
       <footer className="siase-v2-sidebar__footer">
-        <button type="button" onClick={handleLogout}>
+        <button
+          type="button"
+          title="Cerrar sesión"
+          aria-label="Cerrar sesión"
+          onClick={handleLogout}
+        >
           <LogOut size={17} aria-hidden="true" />
           <span>Cerrar sesión</span>
         </button>

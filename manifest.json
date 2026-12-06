@@ -20,6 +20,12 @@
   ],
   "content_scripts": [
     {
+      "matches": ["https://deimos.dgi.uanl.mx/*"],
+      "js": ["src/content/session-trace.ts"],
+      "all_frames": true,
+      "run_at": "document_end"
+    },
+    {
       "matches": ["https://deimos.dgi.uanl.mx/*default.htm*"],
       "js": ["src/content/frameset-injector.ts"],
       "all_frames": false,
