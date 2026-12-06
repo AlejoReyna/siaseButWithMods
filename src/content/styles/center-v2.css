@@ -14,6 +14,39 @@ body.siase-v2-center {
     sans-serif !important;
 }
 
+body.siase-v2-center.siase-v2-main-center {
+  padding: 0 !important;
+  background: #ffffff !important;
+  color: #000000;
+  text-align: left !important;
+  overflow-x: clip;
+}
+
+body.siase-v2-center.siase-v2-main-center #siase-threads-native-host,
+body.siase-v2-center.siase-v2-main-center #bloqueo,
+body.siase-v2-center.siase-v2-main-center .ui-widget-overlay {
+  display: none !important;
+  pointer-events: none !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme='light']) body.siase-v2-center.siase-v2-main-center {
+    background: #101010 !important;
+    color: #f3f5f7;
+  }
+}
+
+html[data-theme='dark'] body.siase-v2-center.siase-v2-main-center {
+  background: #101010 !important;
+  color: #f3f5f7;
+}
+
+#siase-threads-root {
+  display: block;
+  width: 100%;
+  min-height: 100dvh;
+}
+
 /* Native SIASE notice dialog: keep the server-rendered content and controls,
    but bring the popup into the modern shell's visual language. */
 body.siase-v2-center #bloqueo,

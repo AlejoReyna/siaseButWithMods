@@ -24,6 +24,10 @@ export interface StorageSchema {
   profilePhotoDataUrl: string;
   /** User-defined order for the main dashboard sections. */
   dashboardSectionOrder: DashboardSectionId[];
+  /** Bookmarked notice IDs saved locally by the student. */
+  savedNoticeIds: string[];
+  /** Optional theme override for the Threads + shadcn/ui shell ('auto' follows prefers-color-scheme). */
+  threadsThemePreference: 'auto' | 'light' | 'dark';
   /** Enables the enhanced SIASE presentation; false restores the native portal on reload. */
   siaseEnhancementsEnabled: boolean;
 }

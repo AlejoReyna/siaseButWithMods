@@ -8,6 +8,7 @@ import {
   parseHeaderServiceLinks
 } from '@/utils/parser/header-account-links';
 import { parseMenuItems } from '@/utils/parser/menu';
+import { siaseModuleCode } from '@/utils/siase-url';
 import { getStorageValue, setStorageValue } from '@/utils/storage';
 import { collapseLegacyFrames, setSidebarCollapsed } from './single-view-layout';
 import { enhancementsEnabled, setEnhancementsEnabled } from '@/utils/enhancements';
@@ -81,7 +82,12 @@ async function mountSidebar(frameDocument: Document): Promise<void> {
 
   const items = parseMenuItems(frameDocument);
   const pinnedIds = (await getStorageValue('pinnedMenuIds')) ?? [];
-  await setStorageValue('menuItems', items);
+  // Solo el menú inicial (sin HTMLCve_Modulo) se guarda: los atajos del dashboard
+  // (Kardex, Horario, Calificaciones…) dependen de él. Los menús de Tesorería,
+  // AFI, etc. los lee el dashboard directo del frame `left` (useModuleMenu).
+  if (!siaseModuleCode(frameDocument.URL)) {
+    await setStorageValue('menuItems', items);
+  }
   const rootDocument = frameDocument.defaultView?.top?.document ?? frameDocument;
   const topDocument =
     rootDocument.querySelector<HTMLFrameElement>('frame[name="top"]')?.contentDocument ?? null;
@@ -118,6 +124,25 @@ async function mountSidebar(frameDocument: Document): Promise<void> {
     }),
     { id: 'siase-v2-sidebar', document: frameDocument }
   );
+
+  const syncSidebarTheme = (preference?: 'auto' | 'light' | 'dark'): void => {
+    const host = frameDocument.getElementById('siase-v2-sidebar');
+    if (!preference || preference === 'auto') {
+      host?.removeAttribute('data-theme');
+      frameDocument.documentElement.removeAttribute('data-theme');
+    } else {
+      host?.setAttribute('data-theme', preference);
+      frameDocument.documentElement.setAttribute('data-theme', preference);
+    }
+  };
+
+  void getStorageValue('threadsThemePreference').then(syncSidebarTheme);
+  if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
+    chrome.storage.onChanged.addListener((changes, areaName) => {
+      if (areaName !== 'local' || !('threadsThemePreference' in changes)) return;
+      syncSidebarTheme(changes.threadsThemePreference.newValue as 'auto' | 'light' | 'dark' | undefined);
+    });
+  }
 }
 
 export async function initializeLeftFrame(frameDocument: Document): Promise<void> {

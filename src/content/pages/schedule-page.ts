@@ -239,10 +239,7 @@ function enhanceSchedulePeriodSelector(frameDocument: Document, form: HTMLFormEl
   form.append(select);
   select.addEventListener('change', () => submitScheduleForm(form, select.value));
 
-  const hint = frameDocument.createElement('span');
-  hint.className = 'siase-v2-schedule-period__hint';
-  hint.textContent = 'Cambia el periodo para consultar otro horario.';
-  panel.append(copy, form, hint);
+  panel.append(copy, form);
 
   const actionsPanel = frameDocument.querySelector<HTMLElement>('#id_rpPnlEst');
   if (mainContainer) mountScheduleToolbar(mainContainer, panel, actionsPanel);
