@@ -1,8 +1,18 @@
 import type { Grade } from './grades';
 import type { ScheduleExportOptions, ScheduleSlot } from './schedule';
-export interface RefreshGradesMessage { type: 'REFRESH_GRADES'; grades: Grade[]; }
-export interface ExportScheduleMessage { type: 'EXPORT_SCHEDULE'; slots: ScheduleSlot[]; options: ScheduleExportOptions; }
-export interface OpenSiasePageMessage { type: 'OPEN_SIASE_PAGE'; path: string; }
+export interface RefreshGradesMessage {
+  type: 'REFRESH_GRADES';
+  grades: Grade[];
+}
+export interface ExportScheduleMessage {
+  type: 'EXPORT_SCHEDULE';
+  slots: ScheduleSlot[];
+  options: ScheduleExportOptions;
+}
+export interface OpenSiasePageMessage {
+  type: 'OPEN_SIASE_PAGE';
+  path: string;
+}
 export interface NexusApiRequestMessage {
   type: 'NEXUS_API_REQUEST';
   url: string;
@@ -25,6 +35,9 @@ export interface GetCapturedNexusSessionMessage {
 }
 export interface ClearNexusSessionMessage {
   type: 'CLEAR_NEXUS_SESSION';
+}
+export interface SyncNexusSnapshotMessage {
+  type: 'SYNC_NEXUS_SNAPSHOT';
 }
 export interface UanlNewsRequestMessage {
   type: 'UANL_NEWS_REQUEST';
@@ -49,4 +62,5 @@ export type ChromeMessage =
   | NexusSessionCapturedMessage
   | GetCapturedNexusSessionMessage
   | ClearNexusSessionMessage
+  | SyncNexusSnapshotMessage
   | UanlNewsRequestMessage;
