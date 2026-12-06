@@ -1,32 +1,20 @@
-import type { KardexSummary } from '@/types/kardex';
-import { parseKardexSummary } from '@/utils/parser/kardex';
+import { createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
+import { KardexMobileView } from '@/components/kardex/KardexMobileView';
+import { createShadowRootHost } from '@/shadow-dom/create-shadow-root';
+import { adoptShadowStyles } from '@/shadow-dom/styles';
+import type { KardexRecord, KardexSummary } from '@/types/kardex';
+import { findKardexTable, isKardexHeaderRow, parseKardexRecord } from '@/utils/parser/kardex';
 import { parseStudentInfo } from '@/utils/parser/student';
-import { setStorageValue } from '@/utils/storage';
+import { getStorageValue, setStorageValue } from '@/utils/storage';
+import tokensCss from '../styles/threads-tokens.css?inline';
+import mobileCss from '../styles/kardex-mobile.css?inline';
 
 const OPPORTUNITY_START_INDEX = 4;
 const OPPORTUNITY_END_INDEX = 9;
-
-function normalizedText(value: string | null | undefined): string {
-  return (value ?? '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .toLocaleLowerCase('es-MX');
-}
-
-function isKardexHeaderRow(row: HTMLTableRowElement): boolean {
-  const cells = Array.from(row.cells).map((cell) => normalizedText(cell.textContent));
-  return /^(sem\.?|semestre)$/.test(cells[0] ?? '') && cells.some((cell) => cell === 'materia');
-}
-
-function findKardexTable(frameDocument: Document): HTMLTableElement | null {
-  return (
-    Array.from(frameDocument.querySelectorAll<HTMLTableElement>('table')).find((table) =>
-      Array.from(table.rows).some(isKardexHeaderRow)
-    ) ?? null
-  );
-}
+const MOBILE_HOST_ID = 'siase-kardex-root';
+const PRINT_CONTROL = '#btnImp input[type="button"][value="Imprimir"]';
 
 function ensureTableShell(table: HTMLTableElement): HTMLElement {
   const parent = table.parentElement;
@@ -214,11 +202,11 @@ function addSummary(
 
 export function enhanceKardexPresentation(
   frameDocument: Document,
-  summary?: KardexSummary
+  summary?: KardexSummary,
+  record = frameDocument.getElementById('kdx'),
+  table = record ? findKardexTable(record) : undefined
 ): boolean {
   const body = frameDocument.body;
-  const record = frameDocument.getElementById('kdx');
-  const table = findKardexTable(frameDocument);
   if (!body || !record || !table) return false;
 
   body.classList.add('siase-v2-kardex-page');
@@ -229,7 +217,7 @@ export function enhanceKardexPresentation(
   frameDocument.getElementById('noof')?.classList.add('siase-v2-kardex-native-header');
   frameDocument.getElementById('btnImp')?.classList.add('siase-v2-kardex-print-action');
   frameDocument
-    .querySelector<HTMLInputElement>('#btnImp input[type="button"][value="Imprimir"]')
+    .querySelector<HTMLInputElement>(PRINT_CONTROL)
     ?.classList.add('siase-v2-kardex-print');
 
   table.classList.add('siase-v2-kardex-table');
@@ -241,12 +229,75 @@ export function enhanceKardexPresentation(
   return true;
 }
 
-export async function enhanceKardexPage(frameDocument: Document): Promise<KardexSummary> {
-  frameDocument.body.classList.add('siase-plus-kardex-page');
-  const summary = parseKardexSummary(frameDocument);
-  enhanceKardexPresentation(frameDocument, summary);
+function registerMobileFont(frameDocument: Document): void {
+  const FontFace = frameDocument.defaultView?.FontFace;
+  if (!FontFace || !frameDocument.fonts || typeof chrome === 'undefined' || !chrome.runtime?.getURL)
+    return;
+
+  const url = chrome.runtime.getURL('fonts/plus-jakarta-sans-latin.woff2');
+  frameDocument.fonts.add(
+    new FontFace('Plus Jakarta Sans', `url("${url}") format("woff2")`, {
+      weight: '200 800',
+      display: 'swap'
+    })
+  );
+}
+
+async function applyMobileTheme(host: HTMLElement): Promise<void> {
+  if (typeof chrome === 'undefined' || !chrome.storage?.local) return;
+
+  const apply = (theme: unknown) => {
+    if (theme === 'light' || theme === 'dark') host.dataset.theme = theme;
+    else delete host.dataset.theme;
+  };
+
+  apply(await getStorageValue('threadsThemePreference').catch(() => undefined));
+  chrome.storage.onChanged.addListener((changes, namespace) => {
+    if (namespace === 'local' && changes.threadsThemePreference) {
+      apply(changes.threadsThemePreference.newValue);
+    }
+  });
+}
+
+export async function mountMobileKardex(
+  frameDocument: Document,
+  nativeRecord: HTMLElement,
+  record: KardexRecord
+): Promise<void> {
+  if (frameDocument.getElementById(MOBILE_HOST_ID)) return;
+
+  const shadow = createShadowRootHost({ id: MOBILE_HOST_ID, document: frameDocument });
+  const host = shadow.host as HTMLElement;
+  const mount = frameDocument.createElement('div');
+  const print = nativeRecord.querySelector<HTMLInputElement>(PRINT_CONTROL);
+
+  adoptShadowStyles(shadow, `${tokensCss}\n${mobileCss}`);
+  shadow.append(mount);
+  registerMobileFont(frameDocument);
+  await applyMobileTheme(host);
+
+  const root = createRoot(mount);
+  flushSync(() =>
+    root.render(
+      createElement(KardexMobileView, { record, onPrint: print ? () => print.click() : undefined })
+    )
+  );
+
+  (nativeRecord.closest('form') ?? nativeRecord).classList.add('siase-v2-kardex-native');
+  frameDocument.body.classList.add('siase-v2-kardex-mobile-ready');
+}
+
+export async function enhanceKardexPage(frameDocument: Document): Promise<void> {
+  const nativeRecord = frameDocument.getElementById('kdx');
+  const table = nativeRecord && findKardexTable(nativeRecord);
+  if (!nativeRecord || !table) return;
+
+  const record = parseKardexRecord(frameDocument, table);
+  const { summary } = record;
+  frameDocument.body.classList.add('siase-plus-kardex-page', 'siase-v2-center');
+  enhanceKardexPresentation(frameDocument, summary, nativeRecord, table);
+  await mountMobileKardex(frameDocument, nativeRecord, record);
   await setStorageValue('kardexSnapshot', summary);
   // Fire-and-forget — igual que grades-page.ts con REFRESH_GRADES
   void chrome.runtime.sendMessage({ type: 'REFRESH_KARDEX', summary });
-  return summary;
 }

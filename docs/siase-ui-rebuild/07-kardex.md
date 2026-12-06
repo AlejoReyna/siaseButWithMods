@@ -15,10 +15,10 @@
 
 **Must preserve:** the POST form and hidden fields, all opportunity columns, lab semantics, totals, average if present, and native print behavior. **Safe to enhance:** a read-only summary and accessible table headings. **Fragile:** selecting the largest table as a fallback, hard-coded cell indexes without a fixture, or replaying a previously captured URL outside the center frame.
 
-**Confirmed from repository code:** `parseKardexSummary()` hard-codes columns 0, 2, 3, 4–9, and 10 and falls back to the table with most rows. It logs course names, scores, totals, and averages to the console and stores a detailed snapshot. Those logs and storage fields require a privacy review.
+The parser identifies the table through the `Sem.` and `Materia` headings and reads its own rows. The dashboard snapshot retains the first passing score for each subject. The six typed opportunities and modality stay in the mobile view's in-memory model.
 
 ## UI v2 implementation
 
 The current page enhancer is additive and only activates when all of these are present: `body`, `#kdx`, and a table with a `Sem.`/`Materia` header row. It keeps the native POST form, hidden fields, record rows, opportunity cells, laboratory column, and `imprimir()` control intact.
 
-It adds a read-only progress summary from the existing parser, a responsive horizontal table shell, v2 table/score classes, and print-control styling. The summary is derived from the currently rendered record only; it never fetches or reconstructs a session URL. The live page still requires a visual check after reloading the extension, especially for the exact legacy header row and any print-specific stylesheet behavior.
+At desktop widths, the enhancer adds a summary and styles the native table. At mobile widths, the Shadow DOM view lists semesters in descending order and collapses groups whose subjects all passed. The sticky area shows the semester counts, accumulated credits and available average. Subject details expose the six native opportunity slots and any modality or lab information. The mobile print button delegates to the original control, and print media exposes the native form and table.

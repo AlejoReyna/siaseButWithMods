@@ -2559,3 +2559,56 @@ body.siase-v2-schedule-page .siase-v2-schedule-reference td {
     display: none !important;
   }
 }
+
+#siase-kardex-root {
+  display: none;
+}
+
+@media screen and (max-width: 768px) {
+  body.siase-v2-center.siase-v2-kardex-mobile-ready {
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body.siase-v2-kardex-mobile-ready .siase-v2-kardex-native {
+    display: none !important;
+  }
+
+  body.siase-v2-kardex-mobile-ready > #siase-kardex-root {
+    display: block;
+  }
+}
+
+@media print {
+  body.siase-v2-center.siase-v2-kardex-page {
+    padding: 0 !important;
+  }
+
+  body.siase-v2-kardex-page .siase-v2-kardex-summary {
+    display: none !important;
+  }
+
+  body.siase-v2-kardex-page .siase-v2-kardex-layout {
+    display: block;
+  }
+
+  body.siase-v2-kardex-page .siase-v2-kardex-table-shell {
+    overflow: visible;
+    border: 0;
+    box-shadow: none;
+  }
+
+  body.siase-v2-kardex-page .siase-v2-kardex-table {
+    min-width: 0;
+  }
+
+  body.siase-v2-kardex-page .siase-v2-kardex-table td,
+  body.siase-v2-kardex-page .siase-v2-kardex-table .siase-v2-kardex-table__subject td:nth-child(4) {
+    min-width: 0;
+    padding: 2px 4px !important;
+  }
+
+  body.siase-v2-kardex-page .siase-v2-kardex-native-header--relocated {
+    display: revert;
+  }
+}
