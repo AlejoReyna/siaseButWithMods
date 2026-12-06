@@ -25,6 +25,8 @@ export interface ProfileViewProps {
   metrics: DashboardMetricsSummary;
   planCode: string;
   ownerDocument: Document;
+  mcpEnabled?: boolean;
+  onToggleMcp?: (next: boolean) => void;
   onToggleSaveNotice: (noticeId: string) => void;
   onNotify: (message: string) => void;
   onOpenSchedule: () => void;
@@ -41,6 +43,8 @@ export function ProfileView({
   metrics,
   planCode,
   ownerDocument,
+  mcpEnabled = false,
+  onToggleMcp,
   onToggleSaveNotice,
   onNotify,
   onOpenSchedule,
@@ -306,6 +310,49 @@ export function ProfileView({
                   </Button>
                 </div>
               ) : null}
+            </CardContent>
+          </Card>
+
+          <Card className="st-settings-card" data-slot="mcp-settings-card">
+            <CardHeader>
+              <CardTitle>Ajustes</CardTitle>
+            </CardHeader>
+            <CardContent className="st-detail-list">
+              <div className="st-settings-row">
+                <div className="st-settings-copy">
+                  <strong>Permitir que mi IA lea mis datos (MCP)</strong>
+                  <p className="st-settings-desc">
+                    Permite que clientes MCP locales (como Claude Desktop, Gemini CLI, Codex o
+                    Cursor) lean solo los datos ya sincronizados en este navegador. Tus datos nunca
+                    salen de tu computadora.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={mcpEnabled}
+                  aria-label="Permitir que mi IA lea mis datos (MCP)"
+                  className={`st-switch ${mcpEnabled ? 'is-checked' : ''}`}
+                  onClick={() => {
+                    const next = !mcpEnabled;
+                    onToggleMcp?.(next);
+                    onNotify(
+                      next ? 'Puente MCP activado en este navegador.' : 'Puente MCP desactivado.'
+                    );
+                  }}
+                >
+                  <span className="st-switch-thumb" aria-hidden="true" />
+                </button>
+              </div>
+              <a
+                className="st-settings-link"
+                href="https://github.com/AlejoReyna/siase-mcp#readme"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <ExternalLink size={14} strokeWidth={1.85} aria-hidden="true" />
+                <span>Cómo conectar tu IA con siase-mcp</span>
+              </a>
             </CardContent>
           </Card>
         </div>

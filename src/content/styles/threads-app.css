@@ -1503,6 +1503,87 @@ a {
   padding-top: 4px;
 }
 
+.st-settings-card {
+  margin-top: 12px;
+}
+
+.st-settings-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.st-settings-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.st-settings-copy strong {
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.st-settings-desc {
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: 1.45;
+  color: var(--muted-foreground);
+}
+
+.st-switch {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  width: 48px;
+  height: 28px;
+  padding: 2px;
+  margin: 8px 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--muted);
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.st-switch.is-checked {
+  background: var(--uanl-blue);
+  border-color: var(--uanl-blue);
+}
+
+.st-switch-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--background);
+  transform: translateX(0);
+  transition: transform 150ms ease;
+}
+
+.st-switch.is-checked .st-switch-thumb {
+  transform: translateX(20px);
+}
+
+.st-settings-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--uanl-blue);
+  text-decoration: none;
+}
+
+.st-settings-link:hover {
+  text-decoration: underline;
+}
+
 /* ==========================================================================
    5. PROCEDURES MENU (sticky search + 5 groups + ≥54px rows)
    ========================================================================== */
