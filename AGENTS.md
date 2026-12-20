@@ -89,6 +89,7 @@ Las skills viven en `.agents/skills/` (formato estándar `SKILL.md`) y están en
 | [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)              | Cómo se inyecta la extensión en el navegador (3 diagramas)              |
 | [DEVELOPMENT.md](./DEVELOPMENT.md)                          | Referencia técnica y bitácora del proyecto                              |
 | [docs/siase-ui-rebuild/](./docs/siase-ui-rebuild/README.md) | Mapa de páginas, endpoints y DOM del portal SIASE                       |
+| [docs/agentic/](./docs/agentic/README.md)                   | Investigación y roadmap de funciones agénticas, MCP e IA opcional       |
 | `.agents/context/notes/eselcarrera-reference.md`            | Referencia de `eselcarrera.htm` y patrones de subpáginas                |
 | `.agents/context/notes/nexus-widget-debug.md`               | Cómo funcionaba el widget de Nexus (código hoy inactivo)                |
 | `.agents/context/notes/project-updates.md`                  | Bitácora antigua (abril 2026)                                           |
