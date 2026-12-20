@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/primitives';
 import { SectionCards } from './SectionCards';
 import { ChartAreaInteractive } from './ChartAreaInteractive';
 import { AcademicDataTable } from './AcademicDataTable';
+import { NexusActivitiesCard } from './NexusActivitiesCard';
 
 export interface DashboardBlocksProps {
   data: DashboardSnapshotData;
@@ -15,6 +16,7 @@ export interface DashboardBlocksProps {
   onOpenSchedule: () => void;
   onOpenNotices: () => void;
   onOpenProcedures: () => void;
+  onNotify?: (message: string) => void;
 }
 
 export function DashboardBlocks({
@@ -25,7 +27,8 @@ export function DashboardBlocks({
   onSync,
   onOpenSchedule,
   onOpenNotices,
-  onOpenProcedures
+  onOpenProcedures,
+  onNotify
 }: DashboardBlocksProps) {
   const importantNoticesCount = data.notices.filter((item) => item.important).length;
   const quickLinks = [
@@ -83,6 +86,8 @@ export function DashboardBlocks({
         onOpenSchedule={onOpenSchedule}
         onOpenNotices={onOpenNotices}
       />
+
+      <NexusActivitiesCard nexus={data.nexus} ownerDocument={ownerDocument} onNotify={onNotify} />
 
       <ChartAreaInteractive metrics={metrics} onSync={onSync} isSyncing={isSyncing} />
 

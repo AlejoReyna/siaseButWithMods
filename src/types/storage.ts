@@ -1,10 +1,19 @@
 import type { GradeSnapshot } from './grades';
 import type { KardexSummary } from './kardex';
 import type { MenuItem } from './menu';
+import type { NexusSnapshot } from './nexus';
 import type { ScheduleSlot } from './schedule';
 import type { StudentInfo, StudentStatus } from './student';
 import type { SiaseDebugLog } from './debug';
 import type { DashboardSectionId } from './dashboard';
+
+export type PreferredAiApp = 'chatgpt' | 'claude' | 'perplexity' | 'gemini';
+
+export interface CachedNotice {
+  title: string;
+  date: string;
+  important: boolean;
+}
 
 export interface StorageSchema {
   studentInfo: StudentInfo;
@@ -14,6 +23,10 @@ export interface StorageSchema {
   menuItems: MenuItem[];
   pinnedMenuIds: string[];
   kardexSnapshot: KardexSummary;
+  /** Lightweight snapshot of active Nexus courses and portfolio activities (read-only). */
+  nexusSnapshot: NexusSnapshot;
+  /** Lightweight snapshot of SIASE notices for offline/MCP reads (no DOM nodes or PII). */
+  cachedNotices: CachedNotice[];
   /** Query params de sesión de WebSpeed capturados del frame top/left de default.htm */
   siaseSessionParams: Record<string, string>;
   /** ISO timestamp for the last successful SIASE keep-alive ping. */
@@ -30,6 +43,10 @@ export interface StorageSchema {
   threadsThemePreference: 'auto' | 'light' | 'dark';
   /** Enables the enhanced SIASE presentation; false restores the native portal on reload. */
   siaseEnhancementsEnabled: boolean;
+  /** Allows local MCP clients to read cached SIASE data via native messaging (default false). */
+  mcpEnabled: boolean;
+  /** Preferred AI web app used to open activity study threads from Nexus cards. */
+  preferredAiApp: PreferredAiApp;
 }
 
 export type StorageKey = keyof StorageSchema;

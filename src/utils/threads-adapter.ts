@@ -1,6 +1,7 @@
 import type { GradeSnapshot } from '@/types/grades';
 import type { KardexSummary } from '@/types/kardex';
 import type { MenuItem } from '@/types/menu';
+import type { NexusSnapshot } from '@/types/nexus';
 import type { ScheduleSlot, Weekday } from '@/types/schedule';
 import type { StudentInfo, StudentStatus } from '@/types/student';
 import type { LegacyAnnouncements } from '@/content/legacy-announcements';
@@ -106,6 +107,7 @@ export interface DashboardSnapshotData {
   schedule: ScheduleSlot[];
   grades?: GradeSnapshot;
   kardex?: KardexSummary;
+  nexus?: NexusSnapshot;
   profilePhotoDataUrl?: string;
   notices: ThreadsNotice[];
   savedNoticeIds: string[];
